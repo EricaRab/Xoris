@@ -1,0 +1,118 @@
+/* ==========================================================================
+   HireMatch AI - Custom styles
+   --------------------------------------------------------------------------
+   Phần này CHỈ chứa CSS bổ sung mà Tailwind chưa cover trực tiếp:
+     - Gradient brand (sky → violet)
+     - Text gradient (clip-path)
+     - Một số animation
+     - Run analysis button states
+   ========================================================================== */
+
+
+/* ------ Gradient backgrounds (dùng nhiều nơi) ------ */
+.gradient-brand {
+  background: linear-gradient(135deg, #0EA5E9 0%, #7C3AED 100%);
+}
+.gradient-brand-hover:hover {
+  background: linear-gradient(135deg, #0284C7 0%, #6D28D9 100%);
+}
+
+/* ------ Text gradient ------ */
+.gradient-text {
+  background: linear-gradient(135deg, #0EA5E9 0%, #7C3AED 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ------ Drop zone hover state khi drag file ------ */
+#cv-dropzone.is-dragging,
+#jd-dropzone.is-dragging {
+  border-color: #0EA5E9 !important;
+  background-color: #F0F9FF;
+}
+
+/* ------ Run Analysis button khi đã enable ------ */
+#btn-run-analysis.is-enabled {
+  background: linear-gradient(90deg, #0EA5E9 0%, #7C3AED 100%);
+  color: white;
+  cursor: pointer;
+  box-shadow: 0 10px 15px -3px rgba(14, 165, 233, 0.2);
+}
+#btn-run-analysis.is-enabled:hover {
+  opacity: 0.9;
+}
+
+/* ------ JD mode toggle (Paste Text vs Upload File) ------ */
+.jd-mode-btn {
+  color: #6B7280;
+}
+.jd-mode-btn.active {
+  background-color: white;
+  color: #111827;
+  box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05);
+}
+
+/* ------ Animation: fade-in cho results section ------ */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-in-up {
+  animation: fadeInUp 0.5s ease-out;
+}
+
+/* ------ Animation: stagger cho các card kết quả ------ */
+#results-section > *:nth-child(1) { animation-delay: 0.0s; }
+#results-section > *:nth-child(2) { animation-delay: 0.05s; }
+#results-section > *:nth-child(3) { animation-delay: 0.1s;  }
+#results-section > *:nth-child(4) { animation-delay: 0.15s; }
+#results-section > *:nth-child(5) { animation-delay: 0.2s;  }
+#results-section > *:nth-child(6) { animation-delay: 0.25s; }
+#results-section > *:nth-child(7) { animation-delay: 0.3s;  }
+#results-section.show > * {
+  animation: fadeInUp 0.5s ease-out backwards;
+}
+
+/* ------ Smooth scroll khi click anchor ------ */
+html {
+  scroll-behavior: smooth;
+}
+
+/* ------ Custom scrollbar nhẹ (Webkit only) ------ */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+*::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* ------ Tránh layout shift khi icons load ------ */
+[data-lucide] {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+}
+
+/* ------ Print styles (cho nút Export as PDF tương lai) ------ */
+@media print {
+  header, footer, #empty-state, #loading-state,
+  #btn-load-sample, #btn-clear-all, #btn-run-analysis {
+    display: none !important;
+  }
+}
