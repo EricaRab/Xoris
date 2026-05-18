@@ -1,115 +1,204 @@
+
+
+
+
 const API_BASE = window.location.origin.startsWith('http')
-  ? window.location.origin            // nếu mở qua FastAPI (port 8000)
-  : 'http://localhost:8000';          // fallback khi mở qua file://
+  ? window.location.origin
+  : 'http://localhost:8000';
 
 const state = {
-  cvFile: null,         // File object hoặc null
-  cvText: '',           // text khi load sample (không có file)
+  cvFiles: [],
   jdFile: null,
   jdText: '',
   jobTitle: '',
   department: '',
   experienceLevel: '',
-  jdMode: 'text',       // 'text' hoặc 'file'
-  lastResult: null,     // lưu kết quả lần cuối, dùng cho chat
+  jdMode: 'text',
+
+  ollamaAvailable: false,
+
+  rankingData: null,
+  detailData: null,
+  selectedIndex: 0,
+  mode: 'empty',
 };
 
-const $ = (id) => document.getElementById(id);
-const $$ = (selector) => document.querySelectorAll(selector);
 
-/** Hiển thị/ẩn element bằng class 'hidden' của Tailwind */
+
+const $ = (id) => document.getElementById(id);
+const $$ = (sel) => document.querySelectorAll(sel);
 const show = (el) => el && el.classList.remove('hidden');
 const hide = (el) => el && el.classList.add('hidden');
 
-/** Format size file thành KB/MB */
 function formatBytes(bytes) {
   if (bytes < 1024) return bytes + ' B';
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
   return (bytes / 1024 / 1024).toFixed(2) + ' MB';
 }
 
-/** Re-render lucide icons sau khi inject HTML mới */
 function refreshIcons() {
-  if (window.lucide) {
-    lucide.createIcons();
+  if (window.lucide) lucide.createIcons();
+}
+
+function escapeHTML(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
+function rankBadgeClasses(rank) {
+  if (rank === 1) return 'bg-gradient-to-br from-amber-100 to-orange-100 text-amber-700 ring-2 ring-amber-300/30';
+  if (rank === 2) return 'bg-gradient-to-br from-slate-100 to-gray-100 text-slate-700 ring-2 ring-slate-300/30';
+  if (rank === 3) return 'bg-gradient-to-br from-orange-100 to-amber-50 text-orange-700 ring-2 ring-orange-300/30';
+  return 'bg-gray-100 text-gray-500';
+}
+
+function matchLabelStyle(label) {
+  const map = {
+    'Strong Match':   'bg-success/10 text-success border-success/20',
+    'Good Match':     'bg-brand-sky/10 text-brand-sky border-brand-sky/20',
+    'Moderate Match': 'bg-warning/10 text-warning border-warning/20',
+    'Weak Match':     'bg-error/10 text-error border-error/20',
+  };
+  return map[label] || map['Moderate Match'];
+}
+
+
+
+async function checkOllamaStatus() {
+  try {
+    const r = await fetch(`${API_BASE}/api/health`);
+    const data = await r.json();
+    state.ollamaAvailable = data.ollama_available;
+    const pill = $('ollama-pill');
+    const text = $('ollama-pill-text');
+    if (data.ollama_available) {
+      pill.className = 'ollama-pill ok ml-3';
+      text.textContent = `Ollama: ${data.ollama_model}`;
+      pill.title = data.ollama_message;
+    } else {
+      pill.className = 'ollama-pill offline ml-3';
+      text.textContent = 'Ollama offline (fallback mode)';
+      pill.title = data.ollama_message;
+    }
+  } catch (err) {
+    $('ollama-pill').className = 'ollama-pill offline ml-3';
+    $('ollama-pill-text').textContent = 'Backend not reachable';
   }
 }
+// Await the first check so state.ollamaAvailable is populated before the user
+// triggers an analysis (avoids sending use_llm=false on a fast first click).
+checkOllamaStatus().then(() => {
+  setInterval(checkOllamaStatus, 30000);
+});
 
-/** Escape HTML để tránh XSS khi inject text từ API */
-function escapeHTML(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+
+
+
+
+function addCVFiles(files) {
+  const existingNames = new Set(state.cvFiles.map(f => f.name));
+  for (const f of files) {
+    if (!f) continue;
+    if (existingNames.has(f.name)) continue;
+    if (!f.name.match(/\.(pdf|txt)$/i)) {
+      alert(`Format non supporté pour "${f.name}". PDF ou TXT uniquement.`);
+      continue;
+    }
+    state.cvFiles.push(f);
+    existingNames.add(f.name);
+  }
+  renderCVList();
+  updateRunButton();
 }
 
+function renderCVList() {
+  const list = $('cv-list');
+  const items = [
+    ...state.cvFiles.map((f, i) => ({
+      name: f.name, size: formatBytes(f.size), kind: 'file', idx: i,
+    })),
+  ];
 
-/** Hàm chung: xử lý 1 file vừa được chọn */
-function handleFile(file, kind /* 'cv' | 'jd' */) {
-  if (!file) return;
-  const allowed = ['application/pdf', 'text/plain'];
-  if (!allowed.includes(file.type) && !file.name.match(/\.(pdf|txt)$/i)) {
-    alert('Format non supporté. Veuillez uploader un PDF ou TXT.');
+  const total = items.length;
+  if (total === 0) {
+    list.innerHTML = '';
+    hide($('cv-count-badge'));
     return;
   }
-  if (kind === 'cv') {
-    state.cvFile = file;
-    state.cvText = '';   // reset text khi chọn file
-    $('cv-file-name').textContent = file.name;
-    $('cv-file-size').textContent = formatBytes(file.size);
-    hide($('cv-dropzone'));
-    show($('cv-file-preview'));
-  } else {
-    state.jdFile = file;
-    state.jdText = '';
-    $('jd-file-name').textContent = file.name;
-    $('jd-file-size').textContent = formatBytes(file.size);
-    hide($('jd-dropzone'));
-    show($('jd-file-preview'));
-  }
+  $('cv-count-badge').textContent = `${total} ${total === 1 ? 'file' : 'files'}`;
+  show($('cv-count-badge'));
+
+  list.innerHTML = items.map(item => `
+    <div class="border border-gray-200 rounded-xl p-3 flex items-center justify-between bg-gray-50/40">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-white border border-gray-200 flex items-center justify-center">
+          <i data-lucide="file-text" class="w-4 h-4 text-brand-sky"></i>
+        </div>
+        <div>
+          <p class="text-sm font-medium">${escapeHTML(item.name)}</p>
+          <p class="text-xs text-gray-500">${item.size}</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-1 bg-success/10 text-success rounded-full text-xs font-medium">Ready</span>
+        <button data-remove-cv="${item.kind}:${item.idx}"
+                class="w-7 h-7 rounded-lg hover:bg-white flex items-center justify-center transition-colors">
+          <i data-lucide="x" class="w-3.5 h-3.5 text-gray-500"></i>
+        </button>
+      </div>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('[data-remove-cv]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [kind, idx] = btn.getAttribute('data-remove-cv').split(':');
+      if (kind === 'file') state.cvFiles.splice(parseInt(idx), 1);
+      renderCVList();
+      updateRunButton();
+    });
+  });
   refreshIcons();
-  updateRunButton();
 }
 
-/** Setup drag & drop cho 1 dropzone */
-function setupDropzone(dropzoneId, kind) {
-  const zone = $(dropzoneId);
-  if (!zone) return;
-  ['dragenter', 'dragover'].forEach(evt => {
-    zone.addEventListener(evt, (e) => {
-      e.preventDefault(); e.stopPropagation();
-      zone.classList.add('is-dragging');
-    });
+const cvDropzone = $('cv-dropzone');
+['dragenter', 'dragover'].forEach(evt => {
+  cvDropzone.addEventListener(evt, (e) => {
+    e.preventDefault(); e.stopPropagation();
+    cvDropzone.classList.add('is-dragging');
   });
-  ['dragleave', 'drop'].forEach(evt => {
-    zone.addEventListener(evt, (e) => {
-      e.preventDefault(); e.stopPropagation();
-      zone.classList.remove('is-dragging');
-    });
+});
+['dragleave', 'drop'].forEach(evt => {
+  cvDropzone.addEventListener(evt, (e) => {
+    e.preventDefault(); e.stopPropagation();
+    cvDropzone.classList.remove('is-dragging');
   });
-  zone.addEventListener('drop', (e) => {
-    const file = e.dataTransfer.files[0];
-    handleFile(file, kind);
+});
+cvDropzone.addEventListener('drop', (e) => addCVFiles(e.dataTransfer.files));
+$('cv-file-input').addEventListener('change', (e) => {
+  addCVFiles(e.target.files);
+  e.target.value = '';
+});
+
+const jdDropzone = $('jd-dropzone');
+['dragenter', 'dragover'].forEach(evt => {
+  jdDropzone.addEventListener(evt, (e) => {
+    e.preventDefault(); e.stopPropagation();
+    jdDropzone.classList.add('is-dragging');
   });
-}
-
-setupDropzone('cv-dropzone', 'cv');
-setupDropzone('jd-dropzone', 'jd');
-
-/** Click "Browse" → input file change */
-$('cv-file-input').addEventListener('change', (e) => handleFile(e.target.files[0], 'cv'));
-$('jd-file-input').addEventListener('change', (e) => handleFile(e.target.files[0], 'jd'));
-
-/** Remove file buttons */
-$('cv-file-remove').addEventListener('click', () => {
-  state.cvFile = null;
-  $('cv-file-input').value = '';
-  hide($('cv-file-preview'));
-  show($('cv-dropzone'));
-  updateRunButton();
+});
+['dragleave', 'drop'].forEach(evt => {
+  jdDropzone.addEventListener(evt, (e) => {
+    e.preventDefault(); e.stopPropagation();
+    jdDropzone.classList.remove('is-dragging');
+  });
+});
+jdDropzone.addEventListener('drop', (e) => {
+  if (e.dataTransfer.files[0]) handleJDFile(e.dataTransfer.files[0]);
+});
+$('jd-file-input').addEventListener('change', (e) => {
+  if (e.target.files[0]) handleJDFile(e.target.files[0]);
 });
 $('jd-file-remove').addEventListener('click', () => {
   state.jdFile = null;
@@ -119,6 +208,19 @@ $('jd-file-remove').addEventListener('click', () => {
   updateRunButton();
 });
 
+function handleJDFile(file) {
+  if (!file.name.match(/\.(pdf|txt)$/i)) {
+    alert('Format non supporté. PDF ou TXT uniquement.');
+    return;
+  }
+  state.jdFile = file;
+  $('jd-file-name').textContent = file.name;
+  $('jd-file-size').textContent = formatBytes(file.size);
+  hide($('jd-dropzone'));
+  show($('jd-file-preview'));
+  refreshIcons();
+  updateRunButton();
+}
 
 $('jd-mode-text').addEventListener('click', () => switchJDMode('text'));
 $('jd-mode-file').addEventListener('click', () => switchJDMode('file'));
@@ -138,19 +240,19 @@ function switchJDMode(mode) {
   }
 }
 
+
+
 function updateRunButton() {
-  // Đọc state mới nhất
   state.jobTitle = $('job-title').value.trim();
   state.department = $('department').value.trim();
   state.experienceLevel = $('experience-level').value.trim();
   state.jdText = $('jd-text').value.trim();
 
-  const hasCV = state.cvFile || state.cvText;
+  const hasCV = state.cvFiles.length > 0;
   const hasJD = state.jdFile || state.jdText;
   const hasMeta = state.jobTitle && state.department && state.experienceLevel;
   const canRun = hasCV && hasJD && hasMeta;
 
-  // Update Run Analysis button
   const btn = $('btn-run-analysis');
   if (canRun) {
     btn.disabled = false;
@@ -161,124 +263,346 @@ function updateRunButton() {
     btn.classList.remove('is-enabled');
     btn.classList.add('bg-gray-200', 'text-gray-500', 'cursor-not-allowed');
   }
-
-  // Update "Required fields completed" badge
-  if (hasJD && hasMeta) {
-    show($('jd-complete-badge'));
-  } else {
-    hide($('jd-complete-badge'));
-  }
+  if (hasJD && hasMeta) show($('jd-complete-badge'));
+  else hide($('jd-complete-badge'));
 }
 
 ['job-title', 'department', 'experience-level', 'jd-text'].forEach(id => {
   $(id).addEventListener('input', updateRunButton);
 });
 
+
+
 $('btn-run-analysis').addEventListener('click', runAnalysis);
 
 async function runAnalysis() {
-  // UI: chuyển sang loading state
-  hide($('empty-state'));
-  hide($('results-section'));
-  show($('loading-state'));
-  refreshIcons();
+  const totalCV = state.cvFiles.length;
 
-  // Scroll xuống loading
-  $('loading-state').scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-  // Chuẩn bị form data
-  const formData = new FormData();
-  if (state.cvFile) formData.append('cv_file', state.cvFile);
-  if (state.cvText) formData.append('cv_text', state.cvText);
-  if (state.jdFile) formData.append('jd_file', state.jdFile);
-  if (state.jdText) formData.append('jd_text', state.jdText);
-  formData.append('job_title', state.jobTitle);
-  formData.append('department', state.department);
-  formData.append('experience_level', state.experienceLevel);
-
-  try {
-    const response = await fetch(`${API_BASE}/api/analyze`, {
-      method: 'POST',
-      body: formData,
-    });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.detail || `HTTP ${response.status}`);
-    }
-    const data = await response.json();
-    state.lastResult = data;
-    renderResults(data);
-  } catch (err) {
-    hide($('loading-state'));
-    show($('empty-state'));
-    alert(`Erreur lors de l'analyse: ${err.message}\n\n`
-        + `Assurez-vous que le serveur backend tourne sur le port 8000.\n`
-        + `Commande: cd backend && uvicorn server:app --reload --port 8000`);
+  if (totalCV === 1) {
+    state.mode = 'single';
+    await runSingleAnalysis();
+  } else {
+    state.mode = 'multi';
+    await runMultiAnalysis();
   }
 }
 
 
-function renderResults(data) {
+async function runSingleAnalysis() {
+  hide($('empty-state'));
+  hide($('ranking-view'));
+  hide($('detail-view'));
+  show($('loading-state'));
+  $('loading-title').textContent = 'Analyzing CV...';
+  $('loading-detail').textContent = state.ollamaAvailable
+    ? 'Running LLM analysis — this may take 30-60 seconds...'
+    : 'Running fallback analysis...';
+  refreshIcons();
+  $('loading-state').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  const fd = new FormData();
+  if (state.cvFiles[0]) {
+    fd.append('cv_file', state.cvFiles[0]);
+  }
+  if (state.jdFile) fd.append('jd_file', state.jdFile);
+  if (state.jdText) fd.append('jd_text', state.jdText);
+  fd.append('job_title', state.jobTitle);
+  fd.append('department', state.department);
+  fd.append('experience_level', state.experienceLevel);
+  fd.append('use_llm', 'true');
+
+  try {
+    const r = await fetch(`${API_BASE}/api/detailed-analyze`, {
+      method: 'POST', body: fd,
+    });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${r.status}`);
+    }
+    const data = await r.json();
+    state.detailData = data;
+    state.rankingData = null;
+    renderDetailView(data, false);
+  } catch (err) {
+    hide($('loading-state'));
+    show($('empty-state'));
+    alert(`Erreur lors de l'analyse: ${err.message}\nAssurez-vous que le backend tourne sur le port 8000.`);
+  }
+}
+
+
+async function runMultiAnalysis() {
+  hide($('empty-state'));
+  hide($('ranking-view'));
+  hide($('detail-view'));
+  show($('loading-state'));
+  const totalCV = state.cvFiles.length;
+  $('loading-title').textContent = `Ranking ${totalCV} CVs...`;
+  $('loading-detail').textContent = 'Computing cosine similarity scores...';
+  refreshIcons();
+  $('loading-state').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  const fd = new FormData();
+  for (const f of state.cvFiles) fd.append('cv_files', f);
+  if (state.jdFile) fd.append('jd_file', state.jdFile);
+  if (state.jdText) fd.append('jd_text', state.jdText);
+  fd.append('job_title', state.jobTitle);
+  fd.append('department', state.department);
+  fd.append('experience_level', state.experienceLevel);
+
+  try {
+    const r = await fetch(`${API_BASE}/api/rank-cvs`, {
+      method: 'POST', body: fd,
+    });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${r.status}`);
+    }
+    const data = await r.json();
+    state.rankingData = data;
+    state.selectedIndex = 0;
+    renderRankingView(data);
+  } catch (err) {
+    hide($('loading-state'));
+    show($('empty-state'));
+    alert(`Erreur lors du ranking: ${err.message}`);
+  }
+}
+
+
+
+function renderRankingView(data) {
   hide($('loading-state'));
-  show($('results-section'));
-  $('results-section').classList.add('show');
+  hide($('detail-view'));
+  show($('ranking-view'));
+
+  const stats = data.stats || {};
+  const total = stats.total_cvs || 0;
+  $('ranking-summary-text').textContent =
+    `${total} CV${total > 1 ? 's' : ''} analyzed for "${data.meta?.job_title || 'this position'}"`;
+  $('stat-strong').textContent = stats.strong_count || 0;
+  $('stat-good').textContent = stats.good_count || 0;
+  $('stat-moderate').textContent = stats.moderate_count || 0;
+  $('stat-weak').textContent = stats.weak_count || 0;
+
+  const results = data.results || [];
+  $('ranking-list').innerHTML = results.map(cv => renderRankingCard(cv)).join('');
+
+  $$('[data-cv-rank]').forEach(card => {
+    card.addEventListener('click', async () => {
+      const rank = parseInt(card.getAttribute('data-cv-rank'));
+      state.selectedIndex = rank - 1;
+      await loadDetailFromRanking(state.selectedIndex);
+    });
+  });
+
+  refreshIcons();
+
+  setTimeout(() => {
+    $$('.progress-fill-card').forEach(el => {
+      el.style.width = el.getAttribute('data-target-width');
+    });
+  }, 80);
+
+  $('ranking-view').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderRankingCard(cv) {
+  const rankClasses = rankBadgeClasses(cv.rank);
+  const labelStyle = matchLabelStyle(cv.match_label);
+  const qs = cv.quick_stats || {};
+  const scores = cv.scores || {};
+
+  let rankIcon = '';
+  if (cv.rank === 1) rankIcon = '<i data-lucide="trophy" class="w-4 h-4"></i>';
+  else if (cv.rank === 2) rankIcon = '<i data-lucide="medal" class="w-4 h-4"></i>';
+  else if (cv.rank === 3) rankIcon = '<i data-lucide="award" class="w-4 h-4"></i>';
+
+  return `
+    <div data-cv-rank="${cv.rank}"
+         class="ranking-card bg-white border border-gray-200 rounded-2xl p-5 hover:border-brand-sky/50 hover:shadow-lg hover:shadow-brand-sky/5">
+      <div class="flex items-center gap-5">
+        <div class="flex flex-col items-center gap-1 flex-shrink-0 min-w-[3rem]">
+          <div class="w-12 h-12 rounded-full ${rankClasses} flex items-center justify-center font-bold text-base">
+            #${cv.rank}
+          </div>
+          ${rankIcon ? `<div class="text-amber-600">${rankIcon}</div>` : ''}
+        </div>
+
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+            <h4 class="text-base font-semibold truncate">${escapeHTML(cv.name)}</h4>
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium border ${labelStyle}">
+              ${escapeHTML(cv.match_label)}
+            </span>
+          </div>
+          <div class="flex items-center gap-3 mb-3">
+            <div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+              <div class="h-full gradient-brand rounded-full progress-fill-card" style="width: 0%" data-target-width="${cv.overall_score}%"></div>
+            </div>
+            <span class="text-lg font-bold gradient-text whitespace-nowrap">${cv.overall_score}%</span>
+          </div>
+
+          <!-- 4 sub-scores compact -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            ${renderMiniScore('Skills',    scores.skills_match)}
+            ${renderMiniScore('Experience', scores.experience_match)}
+            ${renderMiniScore('Education', scores.education_match)}
+            ${renderMiniScore('Keywords',  scores.keyword_match)}
+          </div>
+
+          <div class="flex items-center gap-3 text-xs text-gray-500 flex-wrap mt-3">
+            <span class="inline-flex items-center gap-1">
+              <i data-lucide="check-circle-2" class="w-3 h-3 text-success"></i>
+              <strong class="text-success">${qs.matched_count || 0}</strong> matched
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <i data-lucide="x-circle" class="w-3 h-3 text-error"></i>
+              <strong class="text-error">${qs.missing_count || 0}</strong> missing
+            </span>
+          </div>
+        </div>
+
+        <div class="flex-shrink-0 hidden sm:block view-details-btn">
+          <div class="px-4 py-2 gradient-brand text-white rounded-lg text-sm font-medium flex items-center gap-2">
+            View Details<i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderMiniScore(label, value) {
+  value = value || 0;
+  return `
+    <div class="bg-gray-50 rounded-lg px-2.5 py-1.5">
+      <div class="text-gray-500 text-[10px] uppercase tracking-wide">${label}</div>
+      <div class="font-semibold">${value}%</div>
+    </div>
+  `;
+}
+
+
+
+
+
+async function loadDetailFromRanking(index) {
+  const ranking = state.rankingData;
+  if (!ranking) return;
+  const cv = ranking.results[index];
+
+  hide($('ranking-view'));
+  hide($('detail-view'));
+  show($('loading-state'));
+  $('loading-title').textContent = `Analyzing ${cv.name}...`;
+  $('loading-detail').textContent = state.ollamaAvailable
+    ? 'Running LLM analysis — this may take 30-60 seconds...'
+    : 'Running fallback analysis...';
+  refreshIcons();
+
+  const cvData = ranking._cv_texts.find(c => c.name === cv.name);
+  const jdText = ranking._jd_text;
+
+  const fd = new FormData();
+  fd.append('cv_text', cvData.text);
+  fd.append('cv_name', cv.name);
+  fd.append('jd_text', jdText);
+  fd.append('job_title', ranking.meta?.job_title || '');
+  fd.append('department', ranking.meta?.department || '');
+  fd.append('experience_level', ranking.meta?.experience_level || '');
+  fd.append('use_llm', 'true');
+
+  try {
+    const r = await fetch(`${API_BASE}/api/detailed-analyze`, {
+      method: 'POST', body: fd,
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const detailData = await r.json();
+    detailData.rank = cv.rank;
+    detailData.name = cv.name;
+    state.detailData = detailData;
+    renderDetailView(detailData, true);
+  } catch (err) {
+    hide($('loading-state'));
+    show($('ranking-view'));
+    alert(`Erreur: ${err.message}`);
+  }
+}
+
+function renderDetailView(data, fromRanking) {
+  hide($('loading-state'));
+  hide($('ranking-view'));
+  show($('detail-view'));
+  $('detail-view').classList.add('show');
+
+  $('detail-cv-name').textContent = data.name || data.meta?.cv_name || 'CV Analysis';
+  $('detail-cv-rank').textContent = data.rank ? `Rank #${data.rank}` : '';
+  $('detail-cv-job').textContent = data.meta?.job_title ? ` • ${data.meta.job_title}` : '';
+
+  if (fromRanking) {
+    show($('detail-nav-buttons'));
+    $('back-btn-text').textContent = 'Back to Rankings';
+    $('back-btn-bottom-text').textContent = 'Back to Rankings';
+    const total = state.rankingData.results.length;
+    $('btn-prev-cv').disabled = state.selectedIndex === 0;
+    $('btn-next-cv').disabled = state.selectedIndex === total - 1;
+    $('btn-prev-cv').classList.toggle('opacity-40', state.selectedIndex === 0);
+    $('btn-prev-cv').classList.toggle('cursor-not-allowed', state.selectedIndex === 0);
+    $('btn-next-cv').classList.toggle('opacity-40', state.selectedIndex === total - 1);
+    $('btn-next-cv').classList.toggle('cursor-not-allowed', state.selectedIndex === total - 1);
+  } else {
+    hide($('detail-nav-buttons'));
+    $('back-btn-text').textContent = 'New Analysis';
+    $('back-btn-bottom-text').textContent = 'New Analysis';
+  }
+
+  if (data._llm_used === false) {
+    show($('llm-fallback-banner'));
+  } else {
+    hide($('llm-fallback-banner'));
+  }
 
   renderMatchSummary(data);
   renderAIRecommendation(data);
-  renderDetailedAnalysis(data);
   renderSkillsMatching(data);
   renderSuggestions(data);
   renderComparisons(data);
   renderKeywords(data);
-  renderChatGreeting();
 
   refreshIcons();
-
-  // Scroll xuống kết quả
-  setTimeout(() => {
-    $('results-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, 100);
+  $('detail-view').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/* ----- Match Summary: gauge + 4 progress bars ----- */
 function renderMatchSummary(data) {
   const score = data.overall_score || 0;
-
-  // Gauge: tính stroke-dashoffset
-  // chu vi = 2 * π * r = 2 * π * 56 ≈ 351.86
   const circumference = 2 * Math.PI * 56;
   const offset = circumference * (1 - score / 100);
-  // Animate sau 1 tick để có transition
-  setTimeout(() => {
-    $('gauge-circle').setAttribute('stroke-dashoffset', offset);
-  }, 50);
+  $('gauge-circle').setAttribute('stroke-dashoffset', circumference);
+  setTimeout(() => $('gauge-circle').setAttribute('stroke-dashoffset', offset), 80);
 
   $('overall-score').textContent = `${score}%`;
-  $('match-label').textContent = data.match_label || 'Match';
+  $('match-label').textContent = data.match_label || '—';
 
-  // Progress bars
   const scores = data.scores || {};
   $$('[data-progress]').forEach(el => {
     const key = el.getAttribute('data-progress');
     const value = scores[key] || 0;
+    el.querySelector('.progress-value').textContent = `${value}%`;
     const fill = el.querySelector('.progress-fill');
-    const valueEl = el.querySelector('.progress-value');
-    valueEl.textContent = `${value}%`;
-    setTimeout(() => fill.style.width = `${value}%`, 80);
+    fill.style.width = '0%';
+    setTimeout(() => fill.style.width = `${value}%`, 100);
   });
 }
 
-/* ----- AI Recommendation ----- */
 function renderAIRecommendation(data) {
   const badgeColors = {
-    strong:   { bg: 'bg-success/10', text: 'text-success',  icon: 'check-circle-2' },
-    good:     { bg: 'bg-brand-sky/10', text: 'text-brand-sky', icon: 'check-circle-2' },
-    moderate: { bg: 'bg-warning/10', text: 'text-warning',  icon: 'alert-triangle' },
-    weak:     { bg: 'bg-error/10',   text: 'text-error',    icon: 'x-circle' },
+    strong:   { bg: 'bg-success/10',    text: 'text-success',    icon: 'check-circle-2' },
+    good:     { bg: 'bg-brand-sky/10',  text: 'text-brand-sky',  icon: 'check-circle-2' },
+    moderate: { bg: 'bg-warning/10',    text: 'text-warning',    icon: 'alert-triangle' },
+    weak:     { bg: 'bg-error/10',      text: 'text-error',      icon: 'x-circle' },
   };
-  const cls = data.recommendation_class || 'good';
-  const c = badgeColors[cls] || badgeColors.good;
-
+  const c = badgeColors[data.recommendation_class] || badgeColors.good;
   const badge = $('recommendation-badge');
   badge.className = `inline-flex items-center gap-2 px-3 py-1.5 ${c.bg} rounded-full mb-4`;
   badge.innerHTML = `
@@ -287,9 +611,7 @@ function renderAIRecommendation(data) {
   `;
 
   $('recommendation-summary').textContent = data.recommendation_summary || '';
-
-  const bullets = data.recommendation_bullets || [];
-  $('recommendation-bullets').innerHTML = bullets.map(b => `
+  $('recommendation-bullets').innerHTML = (data.recommendation_bullets || []).map(b => `
     <div class="flex items-start gap-2">
       <i data-lucide="check-circle-2" class="w-4 h-4 text-brand-sky flex-shrink-0 mt-0.5"></i>
       <span class="text-sm text-gray-500">${escapeHTML(b)}</span>
@@ -297,113 +619,24 @@ function renderAIRecommendation(data) {
   `).join('');
 }
 
-/* ----- Detailed Compatibility Analysis -----
-   Section này tổng hợp các comparisons thành 3 nhóm:
-   Technical Skills, Experience, Domain Knowledge.
-   Vì backend đã trả `comparisons` (5 items), ta nhóm chúng heuristically. */
-function renderDetailedAnalysis(data) {
-  // Nhóm comparisons thành 3 sections theo heuristic
-  const sections = [
-    {
-      title: 'Technical Skills Alignment',
-      score: data.scores.skills_match,
-      summary: 'How well the technical skills in the CV align with the JD.',
-      details: data.comparisons.filter((_, i) => i < 2),
-    },
-    {
-      title: 'Experience & Seniority',
-      score: data.scores.experience_match,
-      summary: 'Match between candidate experience and job requirements.',
-      details: data.comparisons.filter((_, i) => i >= 2 && i < 4),
-    },
-    {
-      title: 'Domain Knowledge',
-      score: data.scores.education_match,
-      summary: 'Relevant domain and educational background.',
-      details: data.comparisons.filter((_, i) => i >= 4),
-    },
-  ];
-
-  const matchConfig = {
-    matched: { badge: 'bg-success/10 text-success border-success/20', label: 'Strong Match' },
-    partial: { badge: 'bg-warning/10 text-warning border-warning/20', label: 'Partial Match' },
-    missing: { badge: 'bg-error/10 text-error border-error/20',       label: 'Gap Identified' },
-  };
-  const statusConfig = (score) => {
-    if (score >= 80) return { color: 'text-success', bg: 'bg-success/10', icon: 'check-circle-2' };
-    if (score >= 60) return { color: 'text-brand-sky', bg: 'bg-brand-sky/10', icon: 'trending-up' };
-    return { color: 'text-warning', bg: 'bg-warning/10', icon: 'alert-triangle' };
-  };
-
-  $('detailed-analysis').innerHTML = sections.map(sec => {
-    const s = statusConfig(sec.score);
-    const detailsHTML = (sec.details || []).map(d => {
-      const m = matchConfig[d.status] || matchConfig.partial;
-      return `
-        <div class="bg-gray-50 rounded-lg p-4">
-          <div class="flex items-start justify-between mb-2 flex-wrap gap-2">
-            <div class="flex items-center gap-2">
-              <i data-lucide="file-text" class="w-4 h-4 text-gray-500"></i>
-              <h5 class="text-sm font-semibold">${escapeHTML(d.requirement.slice(0, 80))}${d.requirement.length > 80 ? '...' : ''}</h5>
-            </div>
-            <span class="px-2.5 py-1 rounded-full text-xs font-medium border ${m.badge}">
-              ${m.label}
-            </span>
-          </div>
-          <p class="text-sm text-gray-500 leading-relaxed">${escapeHTML(d.evidence)}</p>
-        </div>
-      `;
-    }).join('') || '<p class="text-sm text-gray-500 italic">No specific details available for this section.</p>';
-
-    return `
-      <div class="border border-gray-200 rounded-xl p-5">
-        <div class="flex items-start justify-between mb-4 flex-wrap gap-2">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-lg ${s.bg} flex items-center justify-center">
-              <i data-lucide="${s.icon}" class="w-5 h-5 ${s.color}"></i>
-            </div>
-            <div>
-              <h4 class="font-semibold">${escapeHTML(sec.title)}</h4>
-              <p class="text-sm text-gray-500 mt-0.5">${escapeHTML(sec.summary)}</p>
-            </div>
-          </div>
-          <div class="text-right">
-            <div class="text-2xl font-bold gradient-text">${sec.score}%</div>
-            <div class="text-xs text-gray-500">Match Score</div>
-          </div>
-        </div>
-        <div class="space-y-3 mt-4">${detailsHTML}</div>
-      </div>
-    `;
-  }).join('');
-}
-
-/* ----- Skills Matching ----- */
 function renderSkillsMatching(data) {
   const groups = [
     { key: 'matched', title: 'Matched Skills',           color: 'success', icon: 'check-circle-2' },
     { key: 'partial', title: 'Partially Matched Skills', color: 'warning', icon: 'alert-circle' },
-    { key: 'missing', title: 'Missing Skills',            color: 'error',   icon: 'x-circle' },
+    { key: 'missing', title: 'Missing Skills',           color: 'error',   icon: 'x-circle' },
   ];
 
   $('skills-matching').innerHTML = groups.map(g => {
-    const skills = data.skills[g.key] || [];
-    if (skills.length === 0) {
-      return `
-        <div>
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-3 bg-${g.color}/10 text-${g.color}">
-            <i data-lucide="${g.icon}" class="w-4 h-4"></i>
-            <span class="text-sm font-medium">${g.title}</span>
-          </div>
-          <p class="text-sm text-gray-500 italic">None</p>
-        </div>
-      `;
-    }
+    const skills = (data.skills && data.skills[g.key]) || [];
+    const emptyMsg = skills.length === 0
+      ? '<p class="text-sm text-gray-500 italic mt-2">None identified.</p>'
+      : '';
     return `
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-3 bg-${g.color}/10 text-${g.color}">
           <i data-lucide="${g.icon}" class="w-4 h-4"></i>
           <span class="text-sm font-medium">${g.title}</span>
+          <span class="text-xs font-bold">${skills.length}</span>
         </div>
         <div class="flex flex-wrap gap-2">
           ${skills.map(skill => `
@@ -412,21 +645,19 @@ function renderSkillsMatching(data) {
             </span>
           `).join('')}
         </div>
+        ${emptyMsg}
       </div>
     `;
   }).join('');
 }
 
-/* ----- Quick Wins / Suggestions ----- */
 function renderSuggestions(data) {
   const priorityColors = {
     High:   'bg-error/10 text-error border-error/20',
     Medium: 'bg-warning/10 text-warning border-warning/20',
     Low:    'bg-gray-200 text-gray-500 border-gray-200',
   };
-
-  const suggestions = data.suggestions || [];
-  $('suggestions-list').innerHTML = suggestions.map(s => `
+  $('suggestions-list').innerHTML = (data.suggestions || []).map(s => `
     <div class="border border-gray-200 rounded-lg p-3 hover:border-brand-sky/30 transition-colors">
       <div class="flex items-start justify-between mb-2 gap-2">
         <h4 class="text-sm font-semibold">${escapeHTML(s.title)}</h4>
@@ -439,14 +670,12 @@ function renderSuggestions(data) {
   `).join('');
 }
 
-/* ----- CV vs JD Comparison ----- */
 function renderComparisons(data) {
   const statusConfig = {
     matched: { icon: 'check-circle-2', badge: 'bg-success/10 text-success', label: 'Matched', border: 'border-success/20' },
     partial: { icon: 'alert-circle',   badge: 'bg-warning/10 text-warning', label: 'Partial', border: 'border-warning/20' },
     missing: { icon: 'x-circle',       badge: 'bg-error/10 text-error',     label: 'Missing', border: 'border-error/20' },
   };
-
   $('comparison-list').innerHTML = (data.comparisons || []).map(c => {
     const cfg = statusConfig[c.status] || statusConfig.partial;
     return `
@@ -472,11 +701,10 @@ function renderComparisons(data) {
   }).join('');
 }
 
-/* ----- Keyword Coverage table ----- */
 function renderKeywords(data) {
   const foundConfig = {
     Yes:     { icon: 'check-circle-2', cls: 'bg-success/10 text-success', text: 'Yes' },
-    No:      { icon: 'x-circle',       cls: 'bg-error/10 text-error',     text: 'No'  },
+    No:      { icon: 'x-circle',       cls: 'bg-error/10 text-error',     text: 'No' },
     Partial: { icon: 'alert-circle',   cls: 'bg-warning/10 text-warning', text: 'Partial' },
   };
   const relevanceConfig = {
@@ -484,7 +712,6 @@ function renderKeywords(data) {
     Medium: 'bg-brand-sky/10 text-brand-sky',
     Low:    'bg-gray-200 text-gray-500',
   };
-
   $('keyword-table-body').innerHTML = (data.keywords || []).map(k => {
     const f = foundConfig[k.found] || foundConfig.No;
     return `
@@ -507,153 +734,87 @@ function renderKeywords(data) {
   }).join('');
 }
 
-function renderChatGreeting() {
-  $('chat-messages').innerHTML = `
-    ${chatBubbleHTML('assistant',
-      `Hi! I'm your AI assistant. Ask me anything about improving your CV to better match the job description. ` +
-      `For example: "What skills should I highlight?" or "How can I improve my experience section?"`)}
-  `;
-  refreshIcons();
-}
 
-function chatBubbleHTML(role, content) {
-  const isUser = role === 'user';
-  return `
-    <div class="flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}">
-      <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-        isUser ? 'bg-brand-sky/10' : 'gradient-brand'
-      }">
-        <i data-lucide="${isUser ? 'user' : 'bot'}" class="w-4 h-4 ${isUser ? 'text-brand-sky' : 'text-white'}"></i>
-      </div>
-      <div class="flex-1 rounded-xl p-3 ${
-        isUser ? 'bg-brand-sky/10' : 'bg-gray-50'
-      }">
-        <p class="text-sm whitespace-pre-line">${escapeHTML(content)}</p>
-      </div>
-    </div>
-  `;
-}
 
-async function sendChat() {
-  const input = $('chat-input');
-  const question = input.value.trim();
-  if (!question) return;
+$('btn-back-to-ranking').addEventListener('click', goBack);
+$('btn-back-bottom').addEventListener('click', goBack);
 
-  // Thêm bubble của user
-  $('chat-messages').insertAdjacentHTML('beforeend', chatBubbleHTML('user', question));
-  input.value = '';
-  refreshIcons();
+function goBack() {
+  hide($('detail-view'));
+  $('detail-view').classList.remove('show');
 
-  // Scroll xuống cuối
-  $('chat-messages').scrollTop = $('chat-messages').scrollHeight;
-
-  // Gọi API
-  try {
-    const response = await fetch(`${API_BASE}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        question,
-        cv_text: '',
-        jd_text: state.jdText,
-      }),
-    });
-    const data = await response.json();
-    $('chat-messages').insertAdjacentHTML('beforeend', chatBubbleHTML('assistant', data.answer));
-    refreshIcons();
-    $('chat-messages').scrollTop = $('chat-messages').scrollHeight;
-  } catch (err) {
-    $('chat-messages').insertAdjacentHTML('beforeend',
-      chatBubbleHTML('assistant', `Sorry, I couldn't connect to the server. ${err.message}`));
-    refreshIcons();
+  if (state.mode === 'multi' && state.rankingData) {
+    show($('ranking-view'));
+    setTimeout(() => {
+      $$('.progress-fill-card').forEach(el => {
+        el.style.width = el.getAttribute('data-target-width');
+      });
+    }, 50);
+    $('ranking-view').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    state.detailData = null;
+    show($('empty-state'));
+    $('try-it-now').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 }
 
-$('chat-send').addEventListener('click', sendChat);
-$('chat-input').addEventListener('keypress', (e) => {
-  if (e.key === 'Enter') sendChat();
-});
-
-// Click suggestion → fill input
-$$('.chat-suggestion').forEach(btn => {
-  btn.addEventListener('click', () => {
-    $('chat-input').value = btn.textContent;
-    $('chat-input').focus();
-  });
-});
-
-
-$('btn-load-sample').addEventListener('click', async () => {
-  try {
-    const response = await fetch(`${API_BASE}/api/sample-data`);
-    const data = await response.json();
-
-    // Reset file state, fill text state
-    state.cvFile = null;
-    state.cvText = data.cv_text;
-    state.jdFile = null;
-    state.jdText = data.jd_text;
-
-    // Update UI
-    $('jd-text').value = data.jd_text;
-    $('job-title').value = data.job_title;
-    $('department').value = data.department;
-    $('experience-level').value = data.experience_level;
-
-    // Tạo "fake file" preview cho CV
-    $('cv-file-name').textContent = 'Sample_CV_NLP_Engineer.txt';
-    $('cv-file-size').textContent = formatBytes(data.cv_text.length);
-    hide($('cv-dropzone'));
-    show($('cv-file-preview'));
-
-    // Switch JD mode về text
-    switchJDMode('text');
-
-    refreshIcons();
-    updateRunButton();
-
-    // Scroll to upload area
-    $('try-it-now').scrollIntoView({ behavior: 'smooth' });
-  } catch (err) {
-    alert(`Impossible de charger l'exemple: ${err.message}\n\nVérifiez que le backend tourne.`);
+$('btn-prev-cv').addEventListener('click', async () => {
+  if (state.selectedIndex > 0) {
+    state.selectedIndex--;
+    await loadDetailFromRanking(state.selectedIndex);
   }
 });
+$('btn-next-cv').addEventListener('click', async () => {
+  const total = state.rankingData.results.length;
+  if (state.selectedIndex < total - 1) {
+    state.selectedIndex++;
+    await loadDetailFromRanking(state.selectedIndex);
+  }
+});
+
+$('btn-download-report').addEventListener('click', () => {
+  if (!state.detailData) return;
+  const blob = new Blob([JSON.stringify(state.detailData, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `hirematch-report-${(state.detailData.name || 'cv').replace(/\.[^.]+$/, '')}.json`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 100);
+});
+
+
 
 $('btn-clear-all').addEventListener('click', () => {
-  // Reset state
-  state.cvFile = null;
-  state.cvText = '';
+  state.cvFiles = [];
   state.jdFile = null;
   state.jdText = '';
-  state.lastResult = null;
+  state.rankingData = null;
+  state.detailData = null;
+  state.selectedIndex = 0;
+  state.mode = 'empty';
 
-  // Reset UI
   $('cv-file-input').value = '';
   $('jd-file-input').value = '';
   $('jd-text').value = '';
   $('job-title').value = '';
   $('department').value = '';
   $('experience-level').value = '';
-  $('candidate-notes').value = '';
-  hide($('cv-file-preview'));
-  show($('cv-dropzone'));
   hide($('jd-file-preview'));
   show($('jd-dropzone'));
   hide($('jd-complete-badge'));
-  hide($('results-section'));
+  hide($('ranking-view'));
+  hide($('detail-view'));
   hide($('loading-state'));
   show($('empty-state'));
   switchJDMode('text');
+  renderCVList();
   updateRunButton();
 });
 
-/* Compare Another CV button → quay về form */
-$('btn-compare-another').addEventListener('click', () => {
-  hide($('results-section'));
-  show($('empty-state'));
-  $('try-it-now').scrollIntoView({ behavior: 'smooth' });
-});
+
 
 updateRunButton();
 refreshIcons();
-console.log('[HireMatch AI] Frontend ready. Backend at:', API_BASE);
+console.log('[HireMatch AI] Frontend ready. Backend:', API_BASE);

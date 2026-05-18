@@ -1,23 +1,12 @@
-/* ==========================================================================
-   HireMatch AI - Custom styles
-   --------------------------------------------------------------------------
-   Phần này CHỈ chứa CSS bổ sung mà Tailwind chưa cover trực tiếp:
-     - Gradient brand (sky → violet)
-     - Text gradient (clip-path)
-     - Một số animation
-     - Run analysis button states
-   ========================================================================== */
 
 
-/* ------ Gradient backgrounds (dùng nhiều nơi) ------ */
+
+
 .gradient-brand {
   background: linear-gradient(135deg, #0EA5E9 0%, #7C3AED 100%);
 }
-.gradient-brand-hover:hover {
-  background: linear-gradient(135deg, #0284C7 0%, #6D28D9 100%);
-}
 
-/* ------ Text gradient ------ */
+
 .gradient-text {
   background: linear-gradient(135deg, #0EA5E9 0%, #7C3AED 100%);
   -webkit-background-clip: text;
@@ -26,14 +15,14 @@
   color: transparent;
 }
 
-/* ------ Drop zone hover state khi drag file ------ */
+
 #cv-dropzone.is-dragging,
 #jd-dropzone.is-dragging {
   border-color: #0EA5E9 !important;
   background-color: #F0F9FF;
 }
 
-/* ------ Run Analysis button khi đã enable ------ */
+
 #btn-run-analysis.is-enabled {
   background: linear-gradient(90deg, #0EA5E9 0%, #7C3AED 100%);
   color: white;
@@ -41,78 +30,95 @@
   box-shadow: 0 10px 15px -3px rgba(14, 165, 233, 0.2);
 }
 #btn-run-analysis.is-enabled:hover {
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
-/* ------ JD mode toggle (Paste Text vs Upload File) ------ */
-.jd-mode-btn {
-  color: #6B7280;
-}
+
+.jd-mode-btn { color: #6B7280; }
 .jd-mode-btn.active {
   background-color: white;
   color: #111827;
   box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05);
 }
 
-/* ------ Animation: fade-in cho results section ------ */
+
+.ranking-card {
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.ranking-card:hover {
+  transform: translateY(-2px);
+}
+.ranking-card .view-details-btn {
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
+}
+.ranking-card:hover .view-details-btn {
+  opacity: 1;
+}
+
+
+.progress-fill-card {
+  transition: width 0.8s cubic-bezier(.2,.7,.2,1);
+}
+
+
 @keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-.animate-fade-in-up {
-  animation: fadeInUp 0.5s ease-out;
+#detail-view.show > * {
+  animation: fadeInUp 0.4s ease-out backwards;
+}
+#detail-view.show > *:nth-child(1) { animation-delay: 0s; }
+#detail-view.show > *:nth-child(2) { animation-delay: 0.05s; }
+#detail-view.show > *:nth-child(3) { animation-delay: 0.1s; }
+#detail-view.show > *:nth-child(4) { animation-delay: 0.15s; }
+#detail-view.show > *:nth-child(5) { animation-delay: 0.2s; }
+#detail-view.show > *:nth-child(6) { animation-delay: 0.25s; }
+
+
+html { scroll-behavior: smooth; }
+
+
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: #F1F5F9; }
+*::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+*::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+
+[data-lucide] { width: 1em; height: 1em; display: inline-block; }
+
+
+.ollama-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.ollama-pill.ok      { background: rgba(16,185,129,0.1); color: #10B981; }
+.ollama-pill.offline { background: rgba(245,158,11,0.1); color: #F59E0B; }
+
+
+.loading-ring {
+  border: 3px solid #E5E7EB;
+  border-top-color: #7C3AED;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
-/* ------ Animation: stagger cho các card kết quả ------ */
-#results-section > *:nth-child(1) { animation-delay: 0.0s; }
-#results-section > *:nth-child(2) { animation-delay: 0.05s; }
-#results-section > *:nth-child(3) { animation-delay: 0.1s;  }
-#results-section > *:nth-child(4) { animation-delay: 0.15s; }
-#results-section > *:nth-child(5) { animation-delay: 0.2s;  }
-#results-section > *:nth-child(6) { animation-delay: 0.25s; }
-#results-section > *:nth-child(7) { animation-delay: 0.3s;  }
-#results-section.show > * {
-  animation: fadeInUp 0.5s ease-out backwards;
-}
 
-/* ------ Smooth scroll khi click anchor ------ */
-html {
-  scroll-behavior: smooth;
-}
-
-/* ------ Custom scrollbar nhẹ (Webkit only) ------ */
-*::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-*::-webkit-scrollbar-track {
-  background: #F1F5F9;
-}
-*::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 4px;
-}
-*::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
-}
-
-/* ------ Tránh layout shift khi icons load ------ */
-[data-lucide] {
-  width: 1em;
-  height: 1em;
-  display: inline-block;
-}
-
-/* ------ Print styles (cho nút Export as PDF tương lai) ------ */
 @media print {
-  header, footer, #empty-state, #loading-state,
-  #btn-load-sample, #btn-clear-all, #btn-run-analysis {
+  header, footer,
+  #btn-clear-all, #btn-run-analysis {
     display: none !important;
   }
 }

@@ -3,204 +3,104 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HireMatch AI — Find Perfect Candidates 10x Faster</title>
+  <title>XORIS — ATS Checker</title>
 
-  <!-- =====================================================
-       Tailwind CSS (CDN) - cung cấp utility classes
-       Đây CHỈ LÀ 1 file CSS đã tạo sẵn, không cần build.
-       ===================================================== -->
+  <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- =====================================================
-       Lucide Icons - bộ icon SVG cùng family với reference
-       ===================================================== -->
+  <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-
-  <!-- Font Inter - hiện đại, sạch, dùng nhiều trong các SaaS -->
+  <!-- Inter font -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet"
-  />
-
-  <!-- Custom styles (animations, gradient text…) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 
-  <!-- Cấu hình Tailwind: thêm các màu của HireMatch -->
   <script>
     tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            'brand-sky':    '#0EA5E9',   /* Sky blue */
-            'brand-violet': '#7C3AED',   /* Violet */
-            'gray-50':      '#F8FAFC',
-            'gray-100':     '#F1F5F9',
-            'gray-200':     '#E5E7EB',
-            'gray-500':     '#6B7280',
-            'gray-900':     '#111827',
-            'success':      '#10B981',
-            'warning':      '#F59E0B',
-            'error':        '#EF4444',
-          },
+      theme: { extend: {
+        fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        colors: {
+          'brand-sky': '#0EA5E9', 'brand-violet': '#7C3AED',
+          'gray-50': '#F8FAFC', 'gray-100': '#F1F5F9',
+          'gray-200': '#E5E7EB', 'gray-500': '#6B7280', 'gray-900': '#111827',
+          'success': '#10B981', 'warning': '#F59E0B', 'error': '#EF4444',
         },
-      },
+      }},
     };
   </script>
 </head>
 
 <body class="min-h-screen bg-[#F8FAFC] font-sans text-[#111827]">
 
-  <!-- ============================================================
-       1. HEADER (sticky top)
-       ============================================================ -->
+  <!-- =========================== HEADER =========================== -->
   <header class="bg-white border-b border-gray-200 sticky top-0 z-50">
     <div class="max-w-[1440px] mx-auto px-8 py-4 flex items-center justify-between">
       <div class="flex items-center gap-12">
         <div class="flex items-center gap-2">
-          <!-- <div class="w-10 h-10 rounded-lg gradient-brand flex items-center justify-center">
-            <span class="text-white font-bold text-xl">X</span>
-          </div> -->
-          <span class="text-xl font-bold text-gray-900">XORIS CV CHECKER</span>
+          <span class="text-xl font-bold">XORIS</span>
+          <span id="ollama-pill" class="ollama-pill offline ml-3" title="Checking Ollama...">
+            <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+            <span id="ollama-pill-text">Checking...</span>
+          </span>
         </div>
-        <!-- <nav class="hidden md:flex items-center gap-8">
-          <a href="#" class="text-sm font-medium hover:text-brand-sky transition-colors">Products</a>
-          <button class="flex items-center gap-1 text-sm font-medium hover:text-brand-sky transition-colors">
-            Solutions <i data-lucide="chevron-down" class="w-4 h-4"></i>
-          </button>
-          <a href="#" class="text-sm font-medium hover:text-brand-sky transition-colors">Pricing</a>
-          <a href="#" class="text-sm font-medium hover:text-brand-sky transition-colors">Resources</a>
-          <a href="#" class="text-sm font-medium hover:text-brand-sky transition-colors">Company</a>
-        </nav> -->
       </div>
-      <!-- <div class="flex items-center gap-4">
-        <button class="px-4 py-2 text-sm font-medium hover:text-brand-sky transition-colors">Sign In</button>
-        <button class="px-5 py-2 gradient-brand text-white text-sm font-medium rounded-lg hover:opacity-90 transition-opacity shadow-lg shadow-brand-sky/20">
-          Get Started Free
-        </button>
-      </div> -->
     </div>
   </header>
 
-  <!-- ============================================================
-       2. HERO SECTION
-       ============================================================ -->
+  <!-- =========================== HERO =========================== -->
   <section class="bg-gradient-to-br from-white via-gray-50 to-[#EFF6FF] py-16">
-    <div class="max-w-[1440px] mx-auto px-8">
-      <div class="text-center mb-12">
-        <div class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-full mb-6 shadow-sm">
-          <i data-lucide="sparkles" class="w-4 h-4 text-brand-violet"></i>
-          <span class="text-sm font-medium">AI-Powered Recruitment Solution</span>
-        </div>
-        <h1 class="text-5xl font-bold mb-4">
-          Find Perfect Candidates<br />
-          <span class="gradient-text">10x Faster</span>
-        </h1>
-        <p class="text-xl text-gray-500 max-w-2xl mx-auto mb-8">
-          Use AI to instantly analyze how well candidates match your job descriptions.
-          Save hours of manual screening and focus on the best talent.
-        </p>
+    <div class="max-w-[1440px] mx-auto px-8 text-center">
+      <div class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-full mb-6 shadow-sm">
+        <i data-lucide="sparkles" class="w-4 h-4 text-brand-violet"></i>
+        <span class="text-sm font-medium">AI-Powered Recruitment with Ollama</span>
       </div>
+      <h1 class="text-5xl font-bold mb-4">
+        Rank Multiple Candidates<br />
+        <span class="gradient-text">10x Faster</span>
+      </h1>
+      <p class="text-xl text-gray-500 max-w-2xl mx-auto mb-8">
+        Upload many CVs and one JD. Cosine embeddings rank them instantly, then Ollama LLM gives a deep analysis on demand.
+      </p>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto mb-12">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
         <div class="bg-white border border-gray-200 rounded-2xl p-6 text-center shadow-sm">
           <div class="w-10 h-10 rounded-lg gradient-brand flex items-center justify-center mx-auto mb-3 text-white">
             <i data-lucide="users" class="w-5 h-5"></i>
           </div>
-          <div class="text-2xl font-bold">Multiple</div>
-          <div class="text-sm text-gray-500">CVs Analyzed In Seconds</div>
+          <div class="text-2xl font-bold">Synchronous</div>
+          <div class="text-sm text-gray-500">CVs Analyzed</div>
         </div>
         <div class="bg-white border border-gray-200 rounded-2xl p-6 text-center shadow-sm">
           <div class="w-10 h-10 rounded-lg gradient-brand flex items-center justify-center mx-auto mb-3 text-white">
             <i data-lucide="zap" class="w-5 h-5"></i>
           </div>
-          <div class="text-2xl font-bold">95%</div>
+          <div class="text-2xl font-bold">High</div>
           <div class="text-sm text-gray-500">Accuracy Rate</div>
         </div>
         <div class="bg-white border border-gray-200 rounded-2xl p-6 text-center shadow-sm">
           <div class="w-10 h-10 rounded-lg gradient-brand flex items-center justify-center mx-auto mb-3 text-white">
             <i data-lucide="trending-up" class="w-5 h-5"></i>
           </div>
-          <div class="text-2xl font-bold">70%</div>
+          <div class="text-2xl font-bold">Much</div>
           <div class="text-sm text-gray-500">Time Saved</div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ============================================================
-       3. FEATURES SECTION
-       ============================================================ -->
-  <section class="py-12">
-    <div class="max-w-[1440px] mx-auto px-8">
-      <div class="text-center mb-12">
-        <h2 class="text-3xl font-bold mb-4">Why Choose Our CV-JD Checker?</h2>
-        <p class="text-lg text-gray-500 max-w-2xl mx-auto">
-          Streamline your recruitment process with intelligent automation and data-driven insights.
-        </p>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <!-- Feature 1 -->
-        <div class="bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-lg hover:shadow-brand-sky/10 transition-all">
-          <div class="w-12 h-12 rounded-xl gradient-brand flex items-center justify-center mb-4 text-white">
-            <i data-lucide="brain" class="w-6 h-6"></i>
-          </div>
-          <h3 class="text-lg font-semibold mb-2">AI-Powered Matching</h3>
-          <p class="text-sm text-gray-500">Advanced algorithms analyze skills, experience, and keywords to provide accurate matching scores.</p>
-        </div>
-        <!-- Feature 2 -->
-        <div class="bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-lg hover:shadow-brand-sky/10 transition-all">
-          <div class="w-12 h-12 rounded-xl gradient-brand flex items-center justify-center mb-4 text-white">
-            <i data-lucide="target" class="w-6 h-6"></i>
-          </div>
-          <h3 class="text-lg font-semibold mb-2">Detailed Comparison</h3>
-          <p class="text-sm text-gray-500">Side-by-side analysis of job requirements vs candidate qualifications with clear evidence.</p>
-        </div>
-        <!-- Feature 3 -->
-        <div class="bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-lg hover:shadow-brand-sky/10 transition-all">
-          <div class="w-12 h-12 rounded-xl gradient-brand flex items-center justify-center mb-4 text-white">
-            <i data-lucide="clock" class="w-6 h-6"></i>
-          </div>
-          <h3 class="text-lg font-semibold mb-2">Instant Results</h3>
-          <p class="text-sm text-gray-500">Get comprehensive screening reports in seconds, not hours of manual review.</p>
-        </div>
-        <!-- Feature 4 -->
-        <div class="bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-lg hover:shadow-brand-sky/10 transition-all">
-          <div class="w-12 h-12 rounded-xl gradient-brand flex items-center justify-center mb-4 text-white">
-            <i data-lucide="shield" class="w-6 h-6"></i>
-          </div>
-          <h3 class="text-lg font-semibold mb-2">Smart Recommendations</h3>
-          <p class="text-sm text-gray-500">Actionable insights and suggestions to improve candidate-job fit and hiring decisions.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============================================================
-       4. TRY IT NOW (UPLOAD + ANALYSIS)
-       ============================================================ -->
+  <!-- =========================== TRY IT NOW =========================== -->
   <section id="try-it-now" class="bg-white py-12">
     <div class="max-w-[1440px] mx-auto px-8">
 
-      <!-- Header + actions -->
       <div class="mb-8 flex items-start justify-between flex-wrap gap-4">
         <div>
-          <h2 class="text-3xl font-bold mb-2">Try It Now</h2>
+          <h2 class="text-3xl font-bold mb-2">Upload CVs & JD</h2>
           <p class="text-base text-gray-500">
-            Upload a CV and paste a job description to see instant AI-powered analysis.
+            Upload one or more CVs and a job description to see your analysis.
           </p>
         </div>
         <div class="flex items-center gap-3 flex-wrap">
-          <button id="btn-load-sample"
-                  class="px-4 py-2 border-2 border-brand-violet text-brand-violet rounded-xl hover:bg-brand-violet/5 transition-colors font-medium">
-            Load Sample Data
-          </button>
-          <button id="btn-clear-all"
-                  class="px-4 py-2 border border-gray-200 text-gray-500 rounded-xl hover:bg-white transition-colors">
+          <button id="btn-clear-all" class="px-4 py-2 border border-gray-200 text-gray-500 rounded-xl hover:bg-white transition-colors">
             Clear All
           </button>
           <button id="btn-run-analysis" disabled
@@ -210,62 +110,36 @@
         </div>
       </div>
 
-      <!-- Upload cards (2 columns) -->
+      <!-- ============ UPLOAD CARDS ============ -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
 
-        <!-- =============== CV CARD =============== -->
+        <!-- CV Card (multi-file) -->
         <div class="bg-white border border-gray-200 rounded-2xl p-6">
-          <h3 class="text-lg font-semibold mb-4">Upload Candidate CV</h3>
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">Upload Candidate CVs</h3>
+            <span id="cv-count-badge" class="hidden px-3 py-1 bg-brand-sky/10 text-brand-sky rounded-full text-xs font-medium">0 files</span>
+          </div>
 
-          <!-- Drop zone (hiển thị khi chưa có file) -->
-          <div id="cv-dropzone"
-               class="border-2 border-dashed border-gray-200 rounded-xl p-8 text-center transition-colors cursor-pointer hover:border-brand-sky">
+          <div id="cv-dropzone" class="border-2 border-dashed border-gray-200 rounded-xl p-8 text-center transition-colors cursor-pointer hover:border-brand-sky">
             <div class="flex flex-col items-center gap-3">
               <div class="w-12 h-12 rounded-full gradient-brand flex items-center justify-center">
                 <i data-lucide="upload" class="w-6 h-6 text-white"></i>
               </div>
               <div>
-                <p class="font-medium mb-1">Drag and drop a CV file here, or click to browse</p>
-                <p class="text-sm text-gray-500">Supports: PDF, TXT</p>
+                <p class="font-medium mb-1">Drag and drop CV files here, or click to browse</p>
+                <p class="text-sm text-gray-500">One or many • Supports: PDF, TXT</p>
               </div>
-              <label for="cv-file-input"
-                     class="px-4 py-2 gradient-brand text-white rounded-lg cursor-pointer hover:opacity-90 transition-opacity">
+              <label for="cv-file-input" class="px-4 py-2 gradient-brand text-white rounded-lg cursor-pointer hover:opacity-90 transition-opacity">
                 Browse Files
               </label>
-              <input id="cv-file-input" type="file" accept=".pdf,.txt" class="hidden" />
+              <input id="cv-file-input" type="file" accept=".pdf,.txt" multiple class="hidden" />
             </div>
           </div>
 
-          <!-- File preview (hiển thị khi đã có file) -->
-          <div id="cv-file-preview" class="hidden border border-gray-200 rounded-xl p-4 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-lg bg-gray-50 flex items-center justify-center">
-                <i data-lucide="file-text" class="w-5 h-5 text-brand-sky"></i>
-              </div>
-              <div>
-                <p id="cv-file-name" class="text-sm font-medium"></p>
-                <p id="cv-file-size" class="text-xs text-gray-500"></p>
-              </div>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="px-3 py-1 bg-success/10 text-success rounded-full text-xs font-medium">Ready</span>
-              <button id="cv-file-remove" class="w-8 h-8 rounded-lg hover:bg-gray-50 flex items-center justify-center transition-colors">
-                <i data-lucide="x" class="w-4 h-4 text-gray-500"></i>
-              </button>
-            </div>
-          </div>
-
-          <div class="mt-4">
-            <label class="text-sm font-medium mb-2 block">
-              Candidate Notes <span class="text-gray-500 font-normal">(optional)</span>
-            </label>
-            <textarea id="candidate-notes" rows="3"
-                      placeholder="Add any additional notes about the candidate..."
-                      class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-sky/20 resize-none"></textarea>
-          </div>
+          <div id="cv-list" class="mt-4 space-y-2"></div>
         </div>
 
-        <!-- =============== JD CARD =============== -->
+        <!-- JD Card -->
         <div class="bg-white border border-gray-200 rounded-2xl p-6">
           <div class="flex items-center justify-between mb-4">
             <h3 class="text-lg font-semibold">Job Description</h3>
@@ -275,15 +149,12 @@
             </div>
           </div>
 
-          <!-- Paste text mode -->
           <textarea id="jd-text" rows="8"
                     placeholder="Paste the job description here, including responsibilities, required skills, experience level, and qualifications."
                     class="w-full border border-gray-200 rounded-lg px-3 py-3 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-sky/20 resize-none mb-4"></textarea>
 
-          <!-- File upload mode (hidden by default) -->
           <div id="jd-file-section" class="hidden mb-4">
-            <div id="jd-dropzone"
-                 class="border-2 border-dashed border-gray-200 rounded-xl p-8 text-center transition-colors cursor-pointer hover:border-brand-sky">
+            <div id="jd-dropzone" class="border-2 border-dashed border-gray-200 rounded-xl p-8 text-center transition-colors cursor-pointer hover:border-brand-sky">
               <div class="flex flex-col items-center gap-3">
                 <div class="w-12 h-12 rounded-full gradient-brand flex items-center justify-center">
                   <i data-lucide="upload" class="w-6 h-6 text-white"></i>
@@ -292,8 +163,7 @@
                   <p class="font-medium mb-1">Drag and drop JD file here, or click to browse</p>
                   <p class="text-sm text-gray-500">Supports: PDF, TXT</p>
                 </div>
-                <label for="jd-file-input"
-                       class="px-4 py-2 gradient-brand text-white rounded-lg cursor-pointer hover:opacity-90 transition-opacity">
+                <label for="jd-file-input" class="px-4 py-2 gradient-brand text-white rounded-lg cursor-pointer hover:opacity-90 transition-opacity">
                   Browse Files
                 </label>
                 <input id="jd-file-input" type="file" accept=".pdf,.txt" class="hidden" />
@@ -343,11 +213,9 @@
         </div>
       </div>
 
-      <!-- =====================================================
-           RESULT SECTIONS (3 states: empty / loading / results)
-           ===================================================== -->
+      <!-- =========== RESULT STATES =========== -->
 
-      <!-- Empty state -->
+      <!-- Empty -->
       <div id="empty-state" class="bg-white border border-gray-200 rounded-2xl p-12 flex flex-col items-center justify-center text-center">
         <div class="relative mb-4">
           <div class="w-16 h-16 rounded-full gradient-brand opacity-10"></div>
@@ -357,36 +225,103 @@
         </div>
         <h3 class="text-lg font-semibold mb-2">Ready to analyze</h3>
         <p class="text-sm text-gray-500 max-w-md mb-6">
-          Upload a candidate CV and provide a job description to see detailed matching analysis powered by AI.
+          Upload candidate CVs and provide a job description to see AI-powered ranking and detailed analysis.
         </p>
-        <div class="flex items-center gap-2 px-4 py-2 bg-gray-50 rounded-lg">
-          <i data-lucide="sparkles" class="w-4 h-4 text-brand-violet"></i>
-          <span class="text-sm text-gray-500">AI-powered screening and recommendations</span>
-        </div>
       </div>
 
-      <!-- Loading state -->
+      <!-- Loading -->
       <div id="loading-state" class="hidden bg-white border border-gray-200 rounded-2xl p-12 flex flex-col items-center justify-center">
         <div class="w-16 h-16 rounded-full gradient-brand flex items-center justify-center mb-4">
           <i data-lucide="loader-2" class="w-8 h-8 text-white animate-spin"></i>
         </div>
-        <h3 class="text-lg font-semibold mb-2">Analyzing CV and job description...</h3>
-        <p class="text-sm text-gray-500">This may take a few moments</p>
-        <div class="w-64 h-1.5 bg-gray-50 rounded-full mt-6 overflow-hidden">
-          <div class="h-full gradient-brand rounded-full animate-pulse" style="width:60%"></div>
-        </div>
+        <h3 id="loading-title" class="text-lg font-semibold mb-2">Analyzing CVs...</h3>
+        <p id="loading-detail" class="text-sm text-gray-500">This may take a few moments</p>
       </div>
 
-      <!-- ===================== RESULTS ===================== -->
-      <div id="results-section" class="hidden space-y-6">
+      <!-- ============= RANKING VIEW (multi-CV) ============= -->
+      <div id="ranking-view" class="hidden space-y-6">
 
-        <!-- Row 1: Match Summary + AI Recommendation -->
+        <!-- Stats banner -->
+        <div class="bg-gradient-to-br from-white via-gray-50 to-[#EFF6FF] border border-gray-200 rounded-2xl p-6">
+          <div class="flex items-center justify-between flex-wrap gap-4 mb-4">
+            <div>
+              <h3 class="text-2xl font-bold mb-1">Ranking Results</h3>
+              <p class="text-sm text-gray-500">
+                <span id="ranking-summary-text"></span>
+              </p>
+            </div>
+            <div class="flex items-center gap-3 text-sm flex-wrap">
+              <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-full">
+                <span class="w-2 h-2 rounded-full bg-success"></span>
+                <span><strong id="stat-strong">0</strong> Strong</span>
+              </div>
+              <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-full">
+                <span class="w-2 h-2 rounded-full bg-brand-sky"></span>
+                <span><strong id="stat-good">0</strong> Good</span>
+              </div>
+              <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-full">
+                <span class="w-2 h-2 rounded-full bg-warning"></span>
+                <span><strong id="stat-moderate">0</strong> Moderate</span>
+              </div>
+              <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-full">
+                <span class="w-2 h-2 rounded-full bg-error"></span>
+                <span><strong id="stat-weak">0</strong> Weak</span>
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 flex items-center gap-1">
+            <i data-lucide="info" class="w-3 h-3"></i>
+            Click any candidate row to see detailed analysis powered by the local LLM.
+          </p>
+        </div>
+
+        <!-- Ranking cards -->
+        <div id="ranking-list" class="space-y-3"></div>
+      </div>
+
+      <!-- ============= DETAIL VIEW (single CV detail) ============= -->
+      <div id="detail-view" class="hidden space-y-6">
+
+        <!-- Detail header with back -->
+        <div class="flex items-center justify-between flex-wrap gap-4 bg-white border border-gray-200 rounded-2xl p-6">
+          <div class="flex items-center gap-4">
+            <button id="btn-back-to-ranking"
+                    class="px-4 py-2 border border-gray-200 text-gray-500 rounded-xl hover:bg-gray-50 transition-colors flex items-center gap-2">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              <span id="back-btn-text">Back to Rankings</span>
+            </button>
+            <div>
+              <h3 id="detail-cv-name" class="text-xl font-bold"></h3>
+              <p class="text-sm text-gray-500">
+                <span id="detail-cv-rank"></span>
+                <span id="detail-cv-job"></span>
+              </p>
+            </div>
+          </div>
+          <div id="detail-nav-buttons" class="flex items-center gap-2 flex-wrap">
+            <button id="btn-prev-cv" class="px-3 py-2 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors flex items-center gap-2 text-sm">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>Previous
+            </button>
+            <button id="btn-next-cv" class="px-3 py-2 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors flex items-center gap-2 text-sm">
+              Next<i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- LLM status banner (shown only in fallback mode) -->
+        <div id="llm-fallback-banner" class="hidden bg-warning/10 border border-warning/20 rounded-2xl p-4 flex items-center gap-3">
+          <i data-lucide="info" class="w-5 h-5 text-warning flex-shrink-0"></i>
+          <p class="text-sm text-gray-900">
+            <strong>Ollama LLM is not available</strong> — analysis is running in fallback mode (rule-based + cosine).
+            To get richer insights, start Ollama: <code class="px-2 py-0.5 bg-white rounded text-xs">ollama serve</code> then pull the model: <code class="px-2 py-0.5 bg-white rounded text-xs">ollama pull llama3.2:3b</code>.
+          </p>
+        </div>
+
+        <!-- Match Summary + AI Recommendation -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- Match Summary (2 columns) -->
           <div class="lg:col-span-2 bg-white border border-gray-200 rounded-2xl p-6">
             <h3 class="text-lg font-semibold mb-6">Match Summary</h3>
             <div class="flex flex-col sm:flex-row gap-8">
-              <!-- Circular gauge -->
               <div class="flex flex-col items-center justify-center flex-shrink-0">
                 <div class="relative w-32 h-32">
                   <svg class="w-32 h-32" style="transform:rotate(-90deg)" viewBox="0 0 128 128">
@@ -408,9 +343,8 @@
                     <span id="overall-score" class="text-3xl font-bold">0%</span>
                   </div>
                 </div>
-                <p id="match-label" class="mt-3 text-sm font-semibold gradient-text">Strong Match</p>
+                <p id="match-label" class="mt-3 text-sm font-semibold gradient-text">—</p>
               </div>
-              <!-- Progress bars -->
               <div class="flex-1 space-y-4">
                 <div data-progress="skills_match">
                   <div class="flex justify-between items-center mb-2">
@@ -418,7 +352,7 @@
                     <span class="text-sm font-semibold text-brand-sky progress-value">0%</span>
                   </div>
                   <div class="h-2 bg-gray-50 rounded-full overflow-hidden">
-                    <div class="h-full gradient-brand rounded-full progress-fill" style="width:0%"></div>
+                    <div class="h-full gradient-brand rounded-full progress-fill" style="width:0%; transition: width 0.8s cubic-bezier(.2,.7,.2,1)"></div>
                   </div>
                 </div>
                 <div data-progress="experience_match">
@@ -427,7 +361,7 @@
                     <span class="text-sm font-semibold text-brand-sky progress-value">0%</span>
                   </div>
                   <div class="h-2 bg-gray-50 rounded-full overflow-hidden">
-                    <div class="h-full gradient-brand rounded-full progress-fill" style="width:0%"></div>
+                    <div class="h-full gradient-brand rounded-full progress-fill" style="width:0%; transition: width 0.8s cubic-bezier(.2,.7,.2,1)"></div>
                   </div>
                 </div>
                 <div data-progress="education_match">
@@ -436,7 +370,7 @@
                     <span class="text-sm font-semibold text-brand-sky progress-value">0%</span>
                   </div>
                   <div class="h-2 bg-gray-50 rounded-full overflow-hidden">
-                    <div class="h-full gradient-brand rounded-full progress-fill" style="width:0%"></div>
+                    <div class="h-full gradient-brand rounded-full progress-fill" style="width:0%; transition: width 0.8s cubic-bezier(.2,.7,.2,1)"></div>
                   </div>
                 </div>
                 <div data-progress="keyword_match">
@@ -445,14 +379,13 @@
                     <span class="text-sm font-semibold text-brand-sky progress-value">0%</span>
                   </div>
                   <div class="h-2 bg-gray-50 rounded-full overflow-hidden">
-                    <div class="h-full gradient-brand rounded-full progress-fill" style="width:0%"></div>
+                    <div class="h-full gradient-brand rounded-full progress-fill" style="width:0%; transition: width 0.8s cubic-bezier(.2,.7,.2,1)"></div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- AI Recommendation -->
           <div class="bg-white border border-gray-200 rounded-2xl p-6">
             <div class="flex items-center gap-2 mb-4">
               <i data-lucide="sparkles" class="w-5 h-5 text-brand-violet"></i>
@@ -460,22 +393,10 @@
             </div>
             <div id="recommendation-badge" class="inline-flex items-center gap-2 px-3 py-1.5 bg-success/10 rounded-full mb-4">
               <i data-lucide="check-circle-2" class="w-4 h-4 text-success"></i>
-              <span class="text-sm font-medium text-success">Recommended for Interview</span>
+              <span class="text-sm font-medium text-success">—</span>
             </div>
-            <p id="recommendation-summary" class="text-sm leading-relaxed mb-4">
-              <!-- Filled by JS -->
-            </p>
-            <div id="recommendation-bullets" class="space-y-2">
-              <!-- Filled by JS -->
-            </div>
-          </div>
-        </div>
-
-        <!-- Detailed Compatibility Analysis -->
-        <div class="bg-white border border-gray-200 rounded-2xl p-6">
-          <h3 class="text-lg font-semibold mb-6">Detailed Compatibility Analysis</h3>
-          <div id="detailed-analysis" class="space-y-6">
-            <!-- Filled by JS -->
+            <p id="recommendation-summary" class="text-sm leading-relaxed mb-4"></p>
+            <div id="recommendation-bullets" class="space-y-2"></div>
           </div>
         </div>
 
@@ -483,27 +404,21 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="lg:col-span-2 bg-white border border-gray-200 rounded-2xl p-6">
             <h3 class="text-lg font-semibold mb-6">Skills Matching</h3>
-            <div id="skills-matching" class="space-y-6">
-              <!-- Filled by JS -->
-            </div>
+            <div id="skills-matching" class="space-y-6"></div>
           </div>
           <div class="bg-white border border-gray-200 rounded-2xl p-6">
             <div class="flex items-center gap-2 mb-4">
               <i data-lucide="lightbulb" class="w-5 h-5 text-warning"></i>
               <h3 class="text-lg font-semibold">Quick Wins</h3>
             </div>
-            <div id="suggestions-list" class="space-y-3">
-              <!-- Filled by JS -->
-            </div>
+            <div id="suggestions-list" class="space-y-3"></div>
           </div>
         </div>
 
         <!-- CV vs JD Comparison -->
         <div class="bg-white border border-gray-200 rounded-2xl p-6">
           <h3 class="text-lg font-semibold mb-6">CV vs JD Comparison</h3>
-          <div id="comparison-list" class="space-y-4">
-            <!-- Filled by JS -->
-          </div>
+          <div id="comparison-list" class="space-y-4"></div>
         </div>
 
         <!-- Keyword Coverage -->
@@ -519,64 +434,25 @@
                   <th class="text-left py-3 px-4 text-sm font-semibold">Notes</th>
                 </tr>
               </thead>
-              <tbody id="keyword-table-body">
-                <!-- Filled by JS -->
-              </tbody>
+              <tbody id="keyword-table-body"></tbody>
             </table>
-          </div>
-        </div>
-
-        <!-- AI Career Advisor (chat) -->
-        <div class="bg-white border border-gray-200 rounded-2xl p-6 flex flex-col h-[600px]">
-          <div class="flex items-center gap-2 mb-4 pb-4 border-b border-gray-200">
-            <div class="w-8 h-8 rounded-lg gradient-brand flex items-center justify-center">
-              <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
-            </div>
-            <div>
-              <h3 class="text-lg font-semibold">AI Career Advisor</h3>
-              <p class="text-xs text-gray-500">Ask me how to improve your CV</p>
-            </div>
-          </div>
-          <div id="chat-messages" class="flex-1 overflow-y-auto mb-4 space-y-4">
-            <!-- Filled by JS -->
-          </div>
-          <div class="flex gap-2">
-            <input id="chat-input" type="text"
-                   placeholder="Ask me anything about improving your CV..."
-                   class="flex-1 border border-gray-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-sky/20" />
-            <button id="chat-send" class="px-4 py-3 rounded-lg gradient-brand text-white hover:opacity-90 transition-opacity">
-              <i data-lucide="send" class="w-4 h-4"></i>
-            </button>
-          </div>
-          <div class="mt-3 flex flex-wrap gap-2">
-            <button class="chat-suggestion px-3 py-1.5 bg-gray-50 hover:bg-gray-200 text-xs text-gray-500 rounded-lg transition-colors">What skills should I add?</button>
-            <button class="chat-suggestion px-3 py-1.5 bg-gray-50 hover:bg-gray-200 text-xs text-gray-500 rounded-lg transition-colors">How to improve experience section?</button>
-            <button class="chat-suggestion px-3 py-1.5 bg-gray-50 hover:bg-gray-200 text-xs text-gray-500 rounded-lg transition-colors">Tips for leadership experience?</button>
           </div>
         </div>
 
         <!-- Action buttons -->
         <div class="flex items-center justify-center gap-4 pt-4 pb-8 flex-wrap">
-          <button class="px-6 py-3 gradient-brand text-white rounded-xl font-medium hover:opacity-90 transition-opacity flex items-center gap-2 shadow-lg shadow-brand-sky/20">
+          <button id="btn-download-report" class="px-6 py-3 gradient-brand text-white rounded-xl font-medium hover:opacity-90 transition-opacity flex items-center gap-2 shadow-lg shadow-brand-sky/20">
             <i data-lucide="download" class="w-4 h-4"></i>Download Report
           </button>
-          <button class="px-6 py-3 border border-gray-200 rounded-xl font-medium hover:bg-white transition-colors flex items-center gap-2">
-            <i data-lucide="file-down" class="w-4 h-4"></i>Export as PDF
-          </button>
-          <button id="btn-compare-another" class="px-6 py-3 border border-gray-200 rounded-xl font-medium hover:bg-white transition-colors flex items-center gap-2">
-            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>Compare Another CV
-          </button>
-          <button class="px-4 py-3 text-brand-sky font-medium hover:text-brand-violet transition-colors flex items-center gap-2">
-            <i data-lucide="save" class="w-4 h-4"></i>Save Analysis
+          <button id="btn-back-bottom" class="px-6 py-3 border border-gray-200 rounded-xl font-medium hover:bg-white transition-colors flex items-center gap-2">
+            <i data-lucide="list" class="w-4 h-4"></i><span id="back-btn-bottom-text">Back to Rankings</span>
           </button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ============================================================
-       5. FOOTER
-       ============================================================ -->
+  <!-- =========================== FOOTER =========================== -->
   <footer class="bg-gray-900 text-white mt-20">
     <div class="max-w-[1440px] mx-auto px-8 py-12">
       <div class="grid grid-cols-1 md:grid-cols-5 gap-8 mb-12">
@@ -591,66 +467,16 @@
           <p class="text-sm text-gray-400 mb-6 max-w-sm">
             Copyright @2026 XORIS - TER. All rights reserved. <br />
             <ul class="text-sm text-gray-400 mb-6 max-w-sm">
-              <li>1. PHAM Minh Hang</li>
-              <li>2. Erica </li> 
-              <li>3. Jean-Francois</li>  
+              <li>1. PHAM Minh Hang -  22511654</li>
+              <li>2. RABENARIVO Erica - 22517581</li> 
+              <li>3. FLAGEAT Jean-François - 21823529</li>  
             </ul>
           </p>
-
-          <!-- <div class="flex items-center gap-4">
-            <a href="#" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"><i data-lucide="twitter" class="w-4 h-4"></i></a>
-            <a href="#" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"><i data-lucide="linkedin" class="w-4 h-4"></i></a>
-            <a href="#" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"><i data-lucide="github" class="w-4 h-4"></i></a>
-            <a href="#" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"><i data-lucide="youtube" class="w-4 h-4"></i></a>
-          </div>  
-        </div>
-
-        <div>
-          <h4 class="font-semibold mb-4">Product</h4>
-          <ul class="space-y-3 text-sm text-gray-400">
-            <li><a href="#" class="hover:text-white transition-colors">CV-JD Checker</a></li>
-            <li><a href="#" class="hover:text-white transition-colors">ATS System</a></li>
-            <li><a href="#" class="hover:text-white transition-colors">Interview Scheduler</a></li>
-            <li><a href="#" class="hover:text-white transition-colors">Analytics Dashboard</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4 class="font-semibold mb-4">Company</h4>
-          <ul class="space-y-3 text-sm text-gray-400">
-            <li><a href="#" class="hover:text-white transition-colors">About Us</a></li>
-            <li><a href="#" class="hover:text-white transition-colors">Careers</a></li>
-            <li><a href="#" class="hover:text-white transition-colors">Press Kit</a></li>
-            <li><a href="#" class="hover:text-white transition-colors">Contact</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4 class="font-semibold mb-4">Resources</h4>
-          <ul class="space-y-3 text-sm text-gray-400">
-            <li><a href="#" class="hover:text-white transition-colors">Blog</a></li>
-            <li><a href="#" class="hover:text-white transition-colors">Documentation</a></li>
-            <li><a href="#" class="hover:text-white transition-colors">Help Center</a></li>
-            <li><a href="#" class="hover:text-white transition-colors">API Reference</a></li>
-          </ul>
-        </div>
       </div>
-      <div class="pt-8 border-t border-white/10 flex items-center justify-between flex-wrap gap-4">
-        <p class="text-sm text-gray-400">© 2026 HireMatch AI. All rights reserved.</p>
-        <div class="flex items-center gap-6 text-sm text-gray-400">
-          <a href="#" class="hover:text-white transition-colors">Privacy Policy</a>
-          <a href="#" class="hover:text-white transition-colors">Terms of Service</a>
-          <a href="#" class="hover:text-white transition-colors">Cookie Policy</a>
-        </div>
-      </div> -->
     </div>
   </footer>
 
-  <!-- =====================================================
-       Main JavaScript
-       ===================================================== -->
   <script src="app.js"></script>
-  <script>
-    /* Tự khởi tạo các icon Lucide */
-    lucide.createIcons();
-  </script>
+  <script>lucide.createIcons();</script>
 </body>
 </html>
