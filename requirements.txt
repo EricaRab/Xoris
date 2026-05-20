@@ -1,13 +1,29 @@
-
+# Core API
+python-dotenv>=1.0.0
 fastapi>=0.110.0
 uvicorn[standard]>=0.27.0
 python-multipart>=0.0.6
 
+# ML / Embeddings
 sentence-transformers>=2.5.0
 numpy>=1.24.0
 scikit-learn>=1.3.0
 
+# HTTP (async for Ollama)
 httpx>=0.27.0
 
+# PDF extraction
 pdfplumber>=0.10.0
 pypdf>=4.0.0
+
+# Relational databases (deux BDD SQLite)
+sqlalchemy>=2.0.0
+
+# Vector database (ChromaDB — stockage embeddings chunks)
+chromadb>=0.4.0
+
+# Authentication
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
+bcrypt==4.0.1
+pydantic[email]>=2.0.0

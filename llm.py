@@ -1,6 +1,15 @@
+"""
+Ollama LLM integration.
 
+KEY IMPROVEMENTS over original:
+- Async HTTP (httpx.AsyncClient) → non-blocking FastAPI
+- Embedding-based cache: skip LLM when same (cv, jd) pair was already analyzed
+- Flexible model name matching (ignores :tag suffix for availability check)
+- Graceful fallback when Ollama is absent or too slow
+"""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -8,79 +17,61 @@ from typing import Optional
 
 import httpx
 
+# ---------------------------------------------------------------------------
+# Config
+# ---------------------------------------------------------------------------
+OLLAMA_HOST    = os.getenv("OLLAMA_HOST",    "http://localhost:11434")
+OLLAMA_MODEL   = os.getenv("OLLAMA_MODEL",   "llama3.2:3b")
+OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "180"))  # seconds
 
-                                                                            
-          
-                                                                            
-                                                                      
-OLLAMA_HOST  = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
-OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "300"))  # 5 min — llama3.2 on CPU can be slow
+# ---------------------------------------------------------------------------
+# Simple in-memory LLM cache  {hash → result_dict}
+# Avoids re-running Ollama for identical (cv, jd) pairs within a session.
+# ---------------------------------------------------------------------------
+_llm_cache: dict[str, dict] = {}
+MAX_CACHE_SIZE = 200
 
 
-                                                                            
-                                          
-                                                                            
-                  
-                                                                      
-                                   
-                                                             
- 
-                                              
+def _cache_key(cv_text: str, jd_text: str) -> str:
+    payload = (cv_text[:3000] + "|||" + jd_text[:1500]).encode()
+    return hashlib.sha256(payload).hexdigest()
 
-SYSTEM_PROMPT = """You are an expert recruitment AI assistant. Your job is to analyze how well a candidate's CV matches a Job Description (JD). You MUST respond ONLY with a valid JSON object in EXACTLY this structure (no extra commentary, no markdown, no code blocks):
+
+# ---------------------------------------------------------------------------
+# Prompts
+# ---------------------------------------------------------------------------
+SYSTEM_PROMPT = """You are an expert recruitment AI. Analyze how well a CV matches a Job Description.
+Respond ONLY with a valid JSON object in EXACTLY this structure (no markdown, no commentary):
 
 {
   "scores": {
-    "skills_match": <integer 0-100>,
-    "experience_match": <integer 0-100>,
-    "education_match": <integer 0-100>,
-    "keyword_match": <integer 0-100>
+    "skills_match": <int 0-100>,
+    "experience_match": <int 0-100>,
+    "education_match": <int 0-100>,
+    "keyword_match": <int 0-100>
   },
   "skills": {
-    "matched": ["skill1", "skill2", ...],
-    "partial": ["skill3", ...],
-    "missing": ["skill4", ...]
+    "matched": ["skill1", ...],
+    "partial": ["skill2", ...],
+    "missing": ["skill3", ...]
   },
   "comparisons": [
-    {
-      "requirement": "<a key requirement from the JD>",
-      "evidence": "<evidence found in the CV, or 'No clear evidence found'>",
-      "status": "matched" | "partial" | "missing"
-    }
-    // 4 to 6 items
+    {"requirement": "...", "evidence": "...", "status": "matched|partial|missing"}
   ],
   "keywords": [
-    {
-      "keyword": "<keyword>",
-      "found": "Yes" | "No" | "Partial",
-      "relevance": "High" | "Medium" | "Low",
-      "notes": "<short note>"
-    }
-    // 6 to 10 items, the most important keywords from the JD
+    {"keyword": "...", "found": "Yes|No|Partial", "relevance": "High|Medium|Low", "notes": "..."}
   ],
   "suggestions": [
-    {
-      "title": "<short actionable title>",
-      "priority": "High" | "Medium" | "Low",
-      "description": "<concrete suggestion to improve the CV>"
-    }
-    // 3 to 5 items
+    {"title": "...", "priority": "High|Medium|Low", "description": "..."}
   ],
-  "recommendation_summary": "<2-3 sentences explaining the overall fit>",
-  "recommendation_bullets": [
-    "<bullet 1>",
-    "<bullet 2>",
-    "<bullet 3>"
-  ]
+  "recommendation_summary": "2-3 sentences on overall fit",
+  "recommendation_bullets": ["bullet 1", "bullet 2", "bullet 3"]
 }
 
 Rules:
-- Be honest and concrete: cite specific evidence from the CV when possible.
-- Skills listed must actually appear (literally or by clear synonym) in the JD.
-- "matched" = clear evidence in CV; "partial" = some evidence but incomplete; "missing" = no evidence.
-- Suggestions must be actionable (e.g. "Add AWS deployment experience" not "Improve your CV").
-- Use the same language as the JD (English/French) for the response text.
+- Be honest and cite specific CV evidence.
+- 4-6 comparisons, 6-10 keywords, 3-5 suggestions.
+- Use the same language as the JD (French or English).
 """
 
 USER_PROMPT_TEMPLATE = """Analyze this candidate match.
@@ -91,97 +82,90 @@ USER_PROMPT_TEMPLATE = """Analyze this candidate match.
 ===== CANDIDATE CV =====
 {cv_text}
 
-Respond with the JSON object as specified."""
+Respond with the JSON object only."""
 
 
-                                                                            
-                       
-                                                                            
-def analyze_with_llm(cv_text: str, jd_text: str) -> dict:
-                                                   
-    cv_truncated = cv_text[:3000]
-    jd_truncated = jd_text[:1500]
+# ---------------------------------------------------------------------------
+# Async LLM call
+# ---------------------------------------------------------------------------
+async def analyze_with_llm_async(cv_text: str, jd_text: str) -> dict:
+    """Call Ollama asynchronously. Raises LLMUnavailableError / LLMParseError on failure."""
+    key = _cache_key(cv_text, jd_text)
+    if key in _llm_cache:
+        print("[llm] Cache hit — skipping Ollama call")
+        return _llm_cache[key]
 
     user_msg = USER_PROMPT_TEMPLATE.format(
-        jd_text=jd_truncated,
-        cv_text=cv_truncated,
+        jd_text=jd_text[:1500],
+        cv_text=cv_text[:3000],
     )
-
-                                   
-    url = f"{OLLAMA_HOST}/api/chat"
     payload = {
         "model": OLLAMA_MODEL,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user",   "content": user_msg},
         ],
-        "stream": False,                                                  
-        "format": "json",                                          
+        "stream": False,
+        "format": "json",
         "options": {
-            "temperature": 0.3,                            
-            "num_ctx": 2048, 
-            "num_predict": 300,
+            "temperature": 0.3,
+            "num_ctx": 2048,
+            "num_predict": 700,
         },
     }
 
     try:
-        with httpx.Client(timeout=OLLAMA_TIMEOUT) as client:
-            response = client.post(url, json=payload)
+        async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT) as client:
+            response = await client.post(f"{OLLAMA_HOST}/api/chat", json=payload)
             response.raise_for_status()
             data = response.json()
     except httpx.TimeoutException as e:
         raise LLMUnavailableError(
-            f"Ollama request timed out after {OLLAMA_TIMEOUT}s. "
-            f"Try increasing OLLAMA_TIMEOUT or using a smaller model."
+            f"Ollama timed out after {OLLAMA_TIMEOUT}s. "
+            f"Try: OLLAMA_TIMEOUT=300 or use a smaller model."
         ) from e
     except httpx.ConnectError as e:
         raise LLMUnavailableError(
             f"Cannot connect to Ollama at {OLLAMA_HOST}. "
-            f"Make sure Ollama is running (`ollama serve`)."
+            f"Run: ollama serve"
         ) from e
     except httpx.HTTPStatusError as e:
-        raise LLMUnavailableError(f"Ollama HTTP error {e.response.status_code}: {e}") from e
-    except httpx.HTTPError as e:
-        raise LLMUnavailableError(f"Ollama HTTP error: {e}") from e
+        raise LLMUnavailableError(f"Ollama HTTP {e.response.status_code}: {e}") from e
     except Exception as e:
-        raise LLMUnavailableError(f"Unexpected error calling Ollama: {e}") from e
+        raise LLMUnavailableError(f"Unexpected Ollama error: {e}") from e
 
-                                                                   
     content = data.get("message", {}).get("content", "")
     if not content:
         raise LLMParseError("Ollama returned empty content.")
 
-                
     try:
-        return _parse_json_response(content)
+        result = _parse_json_response(content)
+        # Store in cache
+        if len(_llm_cache) >= MAX_CACHE_SIZE:
+            _llm_cache.pop(next(iter(_llm_cache)))
+        _llm_cache[key] = result
+        return result
     except (json.JSONDecodeError, ValueError) as e:
-        raise LLMParseError(f"Failed to parse LLM response as JSON: {e}\n"
-                            f"Raw response: {content[:500]}") from e
+        raise LLMParseError(f"Failed to parse LLM JSON: {e}\nRaw: {content[:300]}") from e
 
 
-                                                                            
-         
-                                                                            
 def _parse_json_response(content: str) -> dict:
-                            
     try:
         return json.loads(content)
     except json.JSONDecodeError:
         pass
-
-                                                         
-    fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", content, re.DOTALL)
-    if fence_match:
-        return json.loads(fence_match.group(1))
-
-                                                              
-    obj_match = re.search(r"\{.*\}", content, re.DOTALL)
-    if obj_match:
-        return json.loads(obj_match.group(0))
-
-    raise ValueError("No JSON object found in response.")
+    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", content, re.DOTALL)
+    if fence:
+        return json.loads(fence.group(1))
+    obj = re.search(r"\{.*\}", content, re.DOTALL)
+    if obj:
+        return json.loads(obj.group(0))
+    raise ValueError("No JSON object found in LLM response.")
 
 
+# ---------------------------------------------------------------------------
+# Availability check (sync — used at startup and health endpoint)
+# ---------------------------------------------------------------------------
 def check_ollama_available() -> tuple[bool, str]:
     try:
         with httpx.Client(timeout=5.0) as client:
@@ -189,48 +173,26 @@ def check_ollama_available() -> tuple[bool, str]:
             r.raise_for_status()
             tags = r.json().get("models", [])
             model_names = [m.get("name", "") for m in tags]
-
-                                                                                   
+            # Match ignoring :tag suffix for flexibility
             base_model = OLLAMA_MODEL.split(":")[0]
             installed = any(base_model in name for name in model_names)
-
             if installed:
-                return True, f"Ollama OK with model '{OLLAMA_MODEL}'"
+                return True, f"Ollama OK — model '{OLLAMA_MODEL}' available"
             else:
                 return False, (
-                    f"Ollama is running but model '{OLLAMA_MODEL}' is not installed.\n"
-                    f"Installed models: {model_names}\n"
-                    f"To install: ollama pull {OLLAMA_MODEL}"
+                    f"Ollama running but model '{OLLAMA_MODEL}' not found.\n"
+                    f"Installed: {model_names}\n"
+                    f"Fix: ollama pull {OLLAMA_MODEL}"
                 )
     except Exception as e:
         return False, f"Ollama not reachable at {OLLAMA_HOST}: {e}"
 
 
-                                                                            
-                   
-                                                                            
+# ---------------------------------------------------------------------------
+# Custom exceptions
+# ---------------------------------------------------------------------------
 class LLMUnavailableError(Exception):
     pass
 
 class LLMParseError(Exception):
     pass
-
-
-                                                                            
-                         
-                                                                            
-if __name__ == "__main__":
-    available, msg = check_ollama_available()
-    print(msg)
-    if not available:
-        exit(1)
-
-                       
-    from pathlib import Path
-    base = Path(__file__).parent / "data"
-    cv = (base / "CV3.txt").read_text()
-    jd = (base / "Offre.txt").read_text()
-
-    print(f"\nAnalyzing CV3 vs Offre (model={OLLAMA_MODEL})...")
-    result = analyze_with_llm(cv, jd)
-    print(json.dumps(result, indent=2, ensure_ascii=False))

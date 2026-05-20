@@ -1,168 +1,144 @@
-# XORIS ATS CHECKER
+# XORIS — ATS CV Matcher
 
-A self-hosted CV-to-job-description (CV/JD) matching system that combines semantic
-embeddings with an optional local LLM (via Ollama) to rank candidates and produce
-detailed hiring recommendations.
-
----
-## How It Works
-
-1. The user uploads one or more CV files (PDF or TXT) and a job description (text or file).
-2. All documents are cleaned, chunked, and encoded with `all-MiniLM-L6-v2`.
-3. CVs are ranked by the cosine similarity between their best-matching chunk and the JD embedding.
-4. For detailed analysis, the system calls Ollama (LLaMA 3.2 by default) to produce structured
-   JSON covering skill gaps, requirement comparisons, keyword coverage, and suggestions.
-5. When Ollama is offline or returns an invalid response, a rule-based fallback is applied
-   automatically with no user action required.
+TER Project — LIRMM / Université de Montpellier  
+PHAM Minh Hang · RABENARIVO Erica · FLAGEAT Jean-François
 
 ---
 
-## Requirements
+## Architecture des bases de données (3 BDD)
 
-- Python 3.10 or later
-- [Ollama](https://ollama.com) installed and running locally (optional but recommended)
-- Node.js is not required (frontend is plain HTML + JS)
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        XORIS                                │
+│                                                             │
+│  ┌──────────────────┐   ┌──────────────────┐               │
+│  │   users.db       │   │   history.db     │               │
+│  │  (SQLite)        │   │  (SQLite)        │               │
+│  │                  │   │                  │               │
+│  │  • users         │   │  • analyses      │               │
+│  │    - id          │   │    - id          │               │
+│  │    - username    │   │    - user_id     │               │
+│  │    - email       │   │    - cv_name     │               │
+│  │    - password    │   │    - job_title   │               │
+│  │    - created_at  │   │    - score       │               │
+│  │                  │   │    - result_json │               │
+│  └──────────────────┘   └──────────────────┘               │
+│                                                             │
+│  ┌──────────────────────────────────────────┐              │
+│  │   chroma_db/   (ChromaDB)                │              │
+│  │   BDD vectorielle — embeddings des chunks│              │
+│  │                                          │              │
+│  │  • cv_chunks collection                  │              │
+│  │    - embedding (384 dims float32)        │              │
+│  │    - document  (texte du chunk)          │              │
+│  │    - metadata  (source, index, positions)│              │
+│  │                                          │              │
+│  │  • jd_chunks collection                  │              │
+│  │    (même structure, pour les offres)     │              │
+│  └──────────────────────────────────────────┘              │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Pourquoi cette séparation ?**
+- `users.db` → données relationnelles classiques (login, auth JWT)
+- `history.db` → métadonnées des analyses + JSON des résultats
+- `chroma_db/` → vecteurs float32 des embeddings (pas adapté à SQLite)
+
+**Important** : ChromaDB stocke les embeddings mais c'est **notre code** qui calcule le cosinus (conformément aux étapes TER). ChromaDB = cache, pas moteur de recherche.
+
+---
+
+## Structure du projet
+
+```
+xoris/
+├── backend/
+│   ├── core/
+│   │   ├── preprocessing.py   # Nettoyage texte
+│   │   ├── chunking.py        # Découpage chunks (étape 5)
+│   │   ├── embeddings.py      # all-MiniLM-L6-v2 (étape 4)
+│   │   └── pdf_reader.py      # Extraction PDF (étapes 6-7)
+│   ├── db/
+│   │   └── models.py          # users.db + history.db
+│   ├── routers/
+│   │   ├── auth_router.py     # /api/auth/register|login|me
+│   │   └── history_router.py  # /api/history/
+│   ├── vector_store.py        # ChromaDB — stockage embeddings
+│   ├── analysis.py            # Ranking + analyse détaillée
+│   ├── auth.py                # JWT + bcrypt
+│   ├── llm.py                 # Ollama async + cache (étape 9)
+│   ├── server.py              # FastAPI principal
+│   └── requirements.txt
+└── frontend/
+    ├── index.html
+    ├── app.js
+    └── styles.css
+```
 
 ---
 
 ## Installation
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/your-org/
-cd 
-
-# 2. Create and activate a virtual environment
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-
-# 3. Install Python dependencies
-pip install -r requirements.txt
-
-# 4. (Optional) Install and start Ollama with the default model
-# Download Ollama from https://ollama.com, then:
-ollama pull llama3.2:3b (2GB) or ollama pull qwen2.5:1.5b (1GB) 
-ollama serve
-```
-
----
-
-## Running the Application
-
-```bash
-# Start the backend API server
 cd backend
-uvicorn server:app --host 0.0.0.0 --port 8000 --reload
-
-# The frontend is served automatically at:
-# http://localhost:8000
+pip install -r requirements.txt
 ```
 
----
-
-## Quick-Start Command Set
+## Lancement
 
 ```bash
-# Full setup and launch (copy-paste sequence)
-git clone https://github.com/your-org/****
-python -m venv .venv && source .venv/bin/activate
-pip install fastapi uvicorn httpx sentence-transformers scikit-learn numpy pdfplumber pypdf python-multipart
+cd backend
+uvicorn server:app --reload --port 8000
+```
+
+Puis ouvrir : http://localhost:8000
+
+Les 3 BDD se créent automatiquement au premier lancement :
+- `backend/users.db`
+- `backend/history.db`
+- `backend/chroma_db/`
+
+## Ollama (étape 9)
+
+```bash
+ollama serve
 ollama pull llama3.2:3b
-ollama serve &
-cd backend && uvicorn server:app --host 0.0.0.0 --port 8000 --reload
 ```
 
----
-
-## Configuration
-
-All settings are controlled via environment variables. No configuration file is required.
-
-| Variable         | Default                    | Description                                  |
-|------------------|----------------------------|----------------------------------------------|
-| `OLLAMA_HOST`    | `http://localhost:11434`   | Base URL of the Ollama server                |
-| `OLLAMA_MODEL`   | `llama3.2:3b`              | Model tag to use for LLM analysis            |
-| `OLLAMA_TIMEOUT` | `120`                      | Request timeout in seconds                   |
-
-Example:
-
-```bash
-OLLAMA_MODEL=llama3.1:8b uvicorn server:app --port 8000
-```
+Si Ollama absent → fallback automatique (embeddings + règles).
 
 ---
 
-## API Endpoints
+## Variables d'environnement
 
-### GET /api/health
-
-Returns service status and Ollama availability.
-
-```json
-{
-  "status": "ok",
-  "ollama_available": true,
-  "ollama_model": "llama3.2:3b"
-}
-```
-
-### POST /api/rank-cvs
-
-Rank multiple CVs against a job description.
-
-Form fields:
-
-| Field              | Type          | Description                          |
-|--------------------|---------------|--------------------------------------|
-| `jd_text`          | string        | Job description as plain text        |
-| `jd_file`          | file          | Job description as PDF or TXT        |
-| `cv_files`         | file[]        | One or more CV files (PDF or TXT)    |
-| `job_title`        | string        | Optional metadata                    |
-| `department`       | string        | Optional metadata                    |
-| `experience_level` | string        | Optional metadata                    |
-
-### POST /api/detailed-analyze
-
-Run a full LLM-powered analysis for a single CV.
-
-Form fields mirror `/api/rank-cvs` for the JD, plus:
-
-| Field      | Type    | Description                                       |
-|------------|---------|---------------------------------------------------|
-| `cv_text`  | string  | CV as plain text                                  |
-| `cv_file`  | file    | CV as PDF or TXT                                  |
-| `use_llm`  | boolean | Set to `false` to force rule-based fallback mode  |
+| Variable | Défaut | Description |
+|---|---|---|
+| OLLAMA_HOST | http://localhost:11434 | URL Ollama |
+| OLLAMA_MODEL | llama3.2:3b | Modèle Ollama |
+| OLLAMA_TIMEOUT | 180 | Timeout secondes |
+| SECRET_KEY | (dev key) | Clé JWT — changer en prod |
+| CHROMA_DIR | ./chroma_db | Dossier ChromaDB |
+| USERS_DB_URL | sqlite:///users.db | URL users DB |
+| HISTORY_DB_URL | sqlite:///history.db | URL history DB |
 
 ---
 
-## Scoring Model
+## Étapes TER couvertes
 
-| Dimension          | Method                                          |
-|--------------------|-------------------------------------------------|
-| `overall_score`    | Full-document cosine similarity (0-100)         |
-| `skills_match`     | Keyword overlap ratio against COMMON_SKILLS     |
-| `experience_match` | Max chunk similarity on experience-related text |
-| `education_match`  | Max chunk similarity on education-related text  |
-| `keyword_match`    | Proxy from skills overlap (rule-based mode)     |
+| Étape | Fichier | Statut |
+|---|---|---|
+| 1 — Nom de l'appli | — | ✅ XORIS |
+| 2 — Embeddings + cosinus | core/embeddings.py | ✅ |
+| 3 — Jeu de données jouet | data/ | ✅ |
+| 4 — Score cosinus + classement | analysis.py | ✅ |
+| 5 — Chunking | core/chunking.py | ✅ |
+| 6 — Web + PDF | server.py + pdf_reader.py | ✅ |
+| 7 — PDF → chunking | core/pdf_reader.py | ✅ |
+| 8 — App web upload + scores | frontend/ | ✅ |
+| 9 — Ollama | llm.py (async + cache) | ✅ |
+| + — Auth (login/register) | auth.py + routers/ | ✅ |
+| + — Historique | db/models.py + history_router | ✅ |
+| + — BDD vectorielle | vector_store.py (ChromaDB) | ✅ |
 
-Match labels: Strong Match (>= 80), Good Match (>= 60), Moderate Match (>= 40), Weak Match (< 40).
 
----
-
-## Fallback Mode
-
-When Ollama is not available, the system automatically activates rule-based fallback:
-
-- Skill matching via regex against a curated taxonomy
-- Partial skill detection via embedding similarity (threshold 0.55)
-- Requirement comparison via per-sentence embedding matching
-- Suggestions generated from skill gaps and unmatched requirements
-
-A banner is displayed in the UI whenever fallback mode is active.
-
----
-
-## Supported File Formats
-
-- PDF (text-layer; scanned PDFs without OCR are not supported)
-- TXT (UTF-8 encoding)
+OLLAMA_TIMEOUT=180
