@@ -139,6 +139,3 @@ Si Ollama absent → fallback automatique (embeddings + règles).
 | + — Auth (login/register) | auth.py + routers/ | ✅ |
 | + — Historique | db/models.py + history_router | ✅ |
 | + — BDD vectorielle | vector_store.py (ChromaDB) | ✅ |
-
-
-OLLAMA_TIMEOUT=180
