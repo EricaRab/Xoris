@@ -1,0 +1,32 @@
+CV2 — Backend Python Developer
+
+Summary:
+Junior backend developer with experience building web APIs and database-driven applications. I mainly work with Python backend systems and have some exposure to data processing, but limited experience with NLP and embeddings.
+
+Technical skills:
+Python, FastAPI, Flask, SQL, SQLite, PostgreSQL, Git, Docker, REST API development, authentication, JWT, bcrypt, basic data processing.
+
+Experience:
+Backend API project
+- Designed and implemented REST APIs using Python and FastAPI.
+- Built login and registration features with JWT authentication.
+- Stored users and application history in SQLite and PostgreSQL.
+- Created endpoints for uploading files and returning JSON responses.
+- Used Docker for local deployment and Git for collaboration.
+
+Student project — File analysis platform
+- Implemented a basic pipeline to upload text files and extract simple keywords.
+- Used Python scripts to clean text and count word frequency.
+- Worked with CSV and JSON data formats.
+- Added logging and error handling for invalid files.
+
+Education:
+Bachelor in Computer Science with courses in programming, databases, software engineering and web development. Basic introduction to machine learning, but no advanced NLP course.
+
+Projects:
+- Task management API with FastAPI and SQL.
+- Authentication module using JWT and bcrypt.
+- Simple text keyword extractor.
+
+Limitations:
+I have used Python and data processing, but I have not yet implemented a complete NLP pipeline with embeddings, Sentence-Transformers or cosine similarity. I have not used ChromaDB in a real project.

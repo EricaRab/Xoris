@@ -1,0 +1,30 @@
+CV1 — Frontend React Developer
+
+Summary:
+Junior frontend developer focused on user interfaces, responsive web design and React applications. I enjoy creating modern dashboards and improving user experience, but I have limited backend and data engineering experience.
+
+Technical skills:
+HTML, CSS, JavaScript, TypeScript, React, Tailwind CSS, Figma, UI design, responsive layout, accessibility basics, Git.
+
+Experience:
+Frontend internship
+- Built responsive pages with React and Tailwind CSS.
+- Created reusable UI components such as cards, modals, buttons and navigation bars.
+- Integrated frontend screens with existing REST APIs provided by a backend team.
+- Improved visual consistency and user experience for a web dashboard.
+
+Academic project — Portfolio website
+- Designed and developed a single-page portfolio application.
+- Used React state management for tabs, filters and form validation.
+- Worked with CSS animations and mobile-first layouts.
+
+Education:
+Bachelor in Computer Science with courses in web development, programming basics and human-computer interaction. Limited coursework in databases and algorithms.
+
+Projects:
+- React portfolio website.
+- Landing page for a student association.
+- UI prototype for a recruitment dashboard.
+
+Limitations:
+I have not worked with NLP, embeddings, cosine similarity, vector databases or PDF text extraction. I can integrate with APIs, but I have not designed data pipelines or machine learning systems.

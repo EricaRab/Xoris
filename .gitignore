@@ -1,0 +1,35 @@
+# ── Environnements virtuels ──
+.venv/
+venv/
+env/
+
+# ── Python ──
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ── Secrets / configuration locale ──
+.env
+backend/.env
+
+# ── Données locales (bases SQLite, base vectorielle ChromaDB) ──
+chroma_db/
+backend/chroma_db/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# ── Résultats de benchmark ──
+benchmark_results.csv
+
+# ── Système / éditeurs ──
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

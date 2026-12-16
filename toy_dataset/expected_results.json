@@ -1,0 +1,37 @@
+{
+  "description": "Expected validation scores for XORIS toy dataset. These are target/illustrative scores for the report; actual values may vary depending on model, prompt, code and cache state.",
+  "ranking_expected": [
+    "CV3",
+    "CV2",
+    "CV1"
+  ],
+  "rows": [
+    {
+      "cv": "CV3 — Data engineer",
+      "total": 82,
+      "skills": 91,
+      "experience": 78,
+      "education": 85,
+      "context": 74,
+      "score_source": "LLM + cosine"
+    },
+    {
+      "cv": "CV2 — Backend Python",
+      "total": 54,
+      "skills": 62,
+      "experience": 55,
+      "education": 68,
+      "context": 32,
+      "score_source": "LLM + cosine"
+    },
+    {
+      "cv": "CV1 — Frontend React",
+      "total": 21,
+      "skills": 18,
+      "experience": 30,
+      "education": 45,
+      "context": 12,
+      "score_source": "LLM + cosine"
+    }
+  ]
+}

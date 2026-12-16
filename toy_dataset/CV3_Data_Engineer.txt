@@ -1,0 +1,33 @@
+CV3 — Data Engineer / NLP Profile
+
+Summary:
+Junior data engineer with strong interest in NLP, information retrieval and resume analysis systems. I have worked on several academic projects involving text extraction, embeddings and semantic matching between documents.
+
+Technical skills:
+Python, SQL, Git, FastAPI, Docker, NLP, text preprocessing, PDF extraction, embeddings, Sentence-Transformers, cosine similarity, ChromaDB, machine learning basics.
+
+Experience:
+Academic project — CV and Job Description Matching System
+- Built a Python pipeline to compare resumes with job descriptions.
+- Extracted text from PDF files and cleaned noisy characters, line breaks and ligatures.
+- Split long documents into chunks and generated embeddings with Sentence-Transformers.
+- Computed cosine similarity between job descriptions and CV chunks.
+- Stored vector representations in ChromaDB to avoid recomputing embeddings.
+- Developed FastAPI endpoints to return ranking scores and detailed analysis.
+- Produced structured JSON reports with matched skills, missing skills and suggestions.
+
+Data/NLP project:
+- Implemented a small NLP pipeline for classifying short text documents.
+- Used embeddings to represent sentences and compare their semantic similarity.
+- Evaluated results on a toy corpus and documented the ranking behavior.
+
+Education:
+Bachelor in Computer Science with coursework in algorithms, databases, web development, artificial intelligence and data science.
+
+Projects:
+- Resume matching prototype using Python, FastAPI, Sentence-Transformers and cosine similarity.
+- Text preprocessing tool for cleaning PDF extraction output.
+- Small SQL database project for storing users and analysis history.
+
+Strengths:
+Good understanding of data pipelines, vector representations, NLP concepts and backend API design.

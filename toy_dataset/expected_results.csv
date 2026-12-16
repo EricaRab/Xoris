@@ -1,0 +1,4 @@
+CV,Total,Skills,Experience,Education,Context,Score source
+CV3 — Data engineer,82,91,78,85,74,LLM + cosine
+CV2 — Backend Python,54,62,55,68,32,LLM + cosine
+CV1 — Frontend React,21,18,30,45,12,LLM + cosine
